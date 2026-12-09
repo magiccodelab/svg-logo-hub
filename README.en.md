@@ -11,6 +11,7 @@ Ships with **14,954+ Brands** & **18,325+ Deduplicated SVGs** (Light, Dark & Wor
 <p>
   <a href="./README.md">简体中文</a> ·
   <a href="./README.en.md"><strong>English</strong></a> ·
+  <a href="https://www.zisuda.com/svg-logo-hub-open-source-vector-brand-directory-mcp-skills"><strong>Full Guide (CN)</strong></a> ·
   <a href="https://www.zisuda.com/yuan-ma">Source Code Directory</a>
 </p>
 
@@ -57,6 +58,7 @@ Clone the repository and run a single server process to serve **14,954+ curated 
 | **Canvas & Export** | Interactive pan/zoom artboard (checkerboard, light & dark stage), live color editing, `SVG` / `1024px PNG` / `JPEG` / `WebP` / `ICO` / `ZIP` |
 | **i18n & SEO** | 4 locales (`zh-CN` at `/`, `zh-TW` at `/zh-tw`, `ja` at `/ja`, `en` at `/en`) with `sitemap.xml`, `robots.txt`, `hreflang`, and `Schema.org` JSON-LD |
 | **AI & GEO Native** | Streamable HTTP **MCP** (`/mcp`) · **Agent Skills** (`/en/ai/skills/SKILL.md`) · Markdown docs (`/en/ai/*.md`) · `/llms.txt` & `/llms-full.txt` |
+| **Full Walkthrough** | [**Architecture, Screenshots & MCP/Skills Guide (CN)**](https://www.zisuda.com/svg-logo-hub-open-source-vector-brand-directory-mcp-skills) (via [Zisuda Source Code Hub](https://www.zisuda.com/yuan-ma)) |
 
 ---
 
@@ -316,4 +318,4 @@ Application code and tooling are licensed under the **MIT License** ([`LICENSE`]
 
 - **Source Code License**: [MIT License](./LICENSE)
 - **Upstream Vector Attributions**: See [`src/data/sources.ts`](./src/data/sources.ts) and the `/licenses` page for all 29 upstream repositories.
-- **More Open-Source Projects & SVG Tools**: [Zisuda Source Code Hub](https://www.zisuda.com/yuan-ma) · [Online Tools](https://www.zisuda.com/tools) · [Agent Skills](https://www.zisuda.com/skills)
+- **More Open-Source Projects & SVG Tools**: [Project Walkthrough (CN)](https://www.zisuda.com/svg-logo-hub-open-source-vector-brand-directory-mcp-skills) · [Zisuda Source Code Hub](https://www.zisuda.com/yuan-ma) · [Online Tools](https://www.zisuda.com/tools) · [Agent Skills](https://www.zisuda.com/skills)

@@ -11,7 +11,8 @@
 <p>
   <a href="./README.md"><strong>简体中文</strong></a> ·
   <a href="./README.en.md">English</a> ·
-  <a href="https://www.zisuda.com/yuan-ma"><strong>资速达开源源码专区</strong></a>
+  <a href="https://www.zisuda.com/svg-logo-hub-open-source-vector-brand-directory-mcp-skills"><strong>图文详解与部署指南</strong></a> ·
+  <a href="https://www.zisuda.com/yuan-ma">资速达开源源码专区</a>
 </p>
 
 <p>
@@ -57,7 +58,7 @@
 | **导出与画布** | 交互式缩放平移画布（棋盘格 / 白底 / 黑底）、在线调色、`SVG` / `1024px PNG` / `JPEG` / `WebP` / `ICO` / `ZIP` 一键导出 |
 | **多语言与 SEO** | 简体中文（`/`）、繁體中文（`/zh-tw`）、日本語（`/ja`）、English（`/en`）；完整 `sitemap.xml`、`robots.txt`、`hreflang`、`Schema.org` |
 | **AI 原生与 GEO** | Streamable HTTP **MCP** (`/mcp`) · **Agent Skills** (`/ai/skills/SKILL.md`) · Markdown 路由 (`/ai/*.md`) · `/llms.txt` & `/llms-full.txt` |
-| **开放源码专区** | 本项目同步收录于 [**资速达开源源码专区**](https://www.zisuda.com/yuan-ma) |
+| **中文部署详解** | [**SVG Logo Hub 源码拆解与 MCP/Skills 接入指南**](https://www.zisuda.com/svg-logo-hub-open-source-vector-brand-directory-mcp-skills)（收录于 [资速达开源源码专区](https://www.zisuda.com/yuan-ma)） |
 
 ---
 
@@ -344,6 +345,6 @@ bun icons:map       # 重新扫描并生成预编译 UI 图标精灵表
 
 如果你需要更多可直接落地的全栈源码、免费在线 SVG / 图标工具与实战 Agent Skills，欢迎访问：
 
-[**📦 资速达开源源码专区**](https://www.zisuda.com/yuan-ma) · [**🛠 资速达免费工具箱**](https://www.zisuda.com/tools) · [**🤖 Agent Skills 技能库**](https://www.zisuda.com/skills)
+[**📖 本项目图文详解**](https://www.zisuda.com/svg-logo-hub-open-source-vector-brand-directory-mcp-skills) · [**📦 资速达开源源码专区**](https://www.zisuda.com/yuan-ma) · [**🛠 资速达免费工具箱**](https://www.zisuda.com/tools) · [**🤖 Agent Skills 技能库**](https://www.zisuda.com/skills)
 
 </div>
