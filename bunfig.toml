@@ -1,0 +1,3 @@
+# Bun 测试发现范围：只跑本仓库的 tests/，忽略 vendor/ 上游仓库自带测试。
+[test]
+root = "tests"

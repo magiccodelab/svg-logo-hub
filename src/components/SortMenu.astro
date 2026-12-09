@@ -1,0 +1,95 @@
+---
+import Icon from './Icon.astro';
+import Dropdown from './Dropdown.astro';
+import type { SortOption, SortOrder } from '../server/db';
+import type { ListingUrlOverrides } from '../server/page-loaders';
+import type { Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  locale: Locale;
+  sort: SortOption;
+  order: SortOrder;
+  buildUrl: (overrides: ListingUrlOverrides) => string;
+}
+
+const { locale, sort, order, buildUrl } = Astro.props;
+const m = useTranslations(locale).explorer;
+
+// 推荐无方向；更新时间与名称支持升降序
+const SORT_LABELS: Record<SortOption, string> = {
+  default: m.sortDefault,
+  latest: m.sortLatest,
+  name: m.sortName,
+};
+const ORDER_LABELS: Record<Exclude<SortOption, 'default'>, Record<SortOrder, string>> = {
+  latest: { desc: m.orderNewest, asc: m.orderOldest },
+  name: { asc: 'A → Z', desc: 'Z → A' },
+};
+const sortGroups: Array<{ sort: SortOption; label: string; options: Array<{ order: SortOrder; label: string }> }> = [
+  { sort: 'default', label: SORT_LABELS.default, options: [{ order: 'asc', label: SORT_LABELS.default }] },
+  {
+    sort: 'latest',
+    label: SORT_LABELS.latest,
+    options: (['desc', 'asc'] as SortOrder[]).map((o) => ({ order: o, label: ORDER_LABELS.latest[o] })),
+  },
+  {
+    sort: 'name',
+    label: SORT_LABELS.name,
+    options: (['asc', 'desc'] as SortOrder[]).map((o) => ({ order: o, label: ORDER_LABELS.name[o] })),
+  },
+];
+const hasDirection = sort !== 'default';
+const currentSortLabel = hasDirection
+  ? `${SORT_LABELS[sort]} · ${ORDER_LABELS[sort as 'latest' | 'name'][order]}`
+  : SORT_LABELS.default;
+const flippedOrder: SortOrder = order === 'asc' ? 'desc' : 'asc';
+const isDescending = order === 'desc';
+const orderToggleLabel = isDescending ? m.switchToAscending : m.switchToDescending;
+const orderStateLabel = isDescending ? m.descending : m.ascending;
+const sortMenuLabel = m.sortMenu;
+---
+
+<div id="sort-slot" class="flex items-center gap-1.5">
+  <Dropdown id="sort-menu" label={sortMenuLabel} align="end" menuClass="w-52">
+    <Fragment slot="trigger">
+      <Icon name="ArrowUpDown" size={14} class="text-text-muted" />
+      <span class="sr-only">{sortMenuLabel}：</span>
+      <span>{currentSortLabel}</span>
+      <Icon name="ChevronDown" size={14} class="dropdown-chevron" />
+    </Fragment>
+    {sortGroups.map((group, gi) => (
+      <div class={gi > 0 ? 'mt-1 pt-1 border-t border-border-soft' : ''} role="group" aria-label={group.label}>
+        {group.sort !== 'default' && <div class="popover-label" aria-hidden="true">{group.label}</div>}
+        {group.options.map((opt) => {
+          const isCurrent = group.sort === sort && (group.sort === 'default' || opt.order === order);
+          return (
+            <a
+              href={buildUrl({ sort: group.sort, order: opt.order, page: 1 })}
+              rel="nofollow"
+              class="menu-item"
+              role="menuitemradio"
+              aria-checked={isCurrent ? 'true' : 'false'}
+            >
+              <span>{opt.label}</span>
+              {isCurrent && <Icon name="Check" size={14} />}
+            </a>
+          );
+        })}
+      </div>
+    ))}
+  </Dropdown>
+
+  {hasDirection && (
+    <a
+      href={buildUrl({ sort, order: flippedOrder, page: 1 })}
+      rel="nofollow"
+      id="sort-order-toggle"
+      class="btn btn-secondary btn-sm btn-icon"
+      aria-label={`${orderStateLabel} · ${orderToggleLabel}`}
+      data-tooltip={orderToggleLabel}
+    >
+      <Icon name={isDescending ? 'ArrowDownWideNarrow' : 'ArrowUpNarrowWide'} size={15} />
+    </a>
+  )}
+</div>

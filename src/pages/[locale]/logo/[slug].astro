@@ -1,0 +1,18 @@
+---
+import LogoDetailView from '../../../views/LogoDetailView.astro';
+import { getLogoBySlug } from '../../../server/db';
+import NotFoundView from '../../../views/NotFoundView.astro';
+import { DEFAULT_LOCALE, resolveRouteLocale } from '../../../i18n/config';
+
+// 语言只由 URL 前缀决定：别名与大小写 301 到规范地址，非法前缀渲染 404 页面
+const locRes = resolveRouteLocale(Astro.params.locale, Astro.url);
+if (locRes.kind === 'redirect') {
+  return Astro.redirect(locRes.location, locRes.status);
+}
+const locale = locRes.kind === 'ok' ? locRes.locale : DEFAULT_LOCALE;
+const { slug } = Astro.params;
+const logo = locRes.kind === 'ok' && slug ? getLogoBySlug(slug, locale) : undefined;
+if (!logo) Astro.response.status = 404;
+---
+
+{logo ? <LogoDetailView logo={logo} locale={locale} /> : <NotFoundView locale={locale} />}

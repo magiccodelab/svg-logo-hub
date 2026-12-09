@@ -1,0 +1,25 @@
+---
+import SearchView from '../views/SearchView.astro';
+import { loadSearchPageData } from '../server/page-loaders';
+import { DEFAULT_LOCALE } from '../i18n/config';
+
+const locale = DEFAULT_LOCALE;
+const data = loadSearchPageData(Astro.url, locale);
+if (data.kind === 'redirect') {
+  return Astro.redirect(data.location, data.status);
+}
+---
+
+<SearchView
+  locale={locale}
+  mode={data.mode}
+  state={data.state}
+  canonicalUrl={data.canonicalUrl}
+  currentCategory={data.currentCategory}
+  logos={data.logos}
+  categories={data.categories}
+  total={data.total}
+  totalAll={data.totalAll}
+  page={data.page}
+  totalPages={data.totalPages}
+/>

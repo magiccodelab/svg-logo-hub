@@ -1,0 +1,10 @@
+---
+import NotFoundView from '../views/NotFoundView.astro';
+import { stripLocalePrefix } from '../i18n/config';
+
+// 未匹配任何路由时按 URL 前缀选择语言（如 /ja/xxx 显示日文 404），只看 URL，不读浏览器语言
+const { locale } = stripLocalePrefix(Astro.url.pathname);
+Astro.response.status = 404;
+---
+
+<NotFoundView locale={locale} />

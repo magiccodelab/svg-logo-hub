@@ -1,0 +1,152 @@
+---
+import Icon from './Icon.astro';
+import { getFeaturedModalGridHtml } from '../server/html-fast';
+import { LOCALE_TO_PREFIX, type Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'zh-CN' } = Astro.props;
+const localePrefix = LOCALE_TO_PREFIX[locale];
+const featuredGridHtml = getFeaturedModalGridHtml(locale);
+
+const {
+  dialogLabel: dialogAriaLabel,
+  inputPlaceholder,
+  closeLabel: closeAriaLabel,
+  featuredTitle,
+  featuredBadge,
+  enterHint,
+  noMatchTitle,
+  noMatchDesc,
+  errorTitle,
+  errorDesc,
+  navHintNavigate,
+  navHintOpen,
+  navHintExit,
+  matchPrefix,
+  matchSuffix,
+} = useTranslations(locale).search;
+---
+
+<!-- 全局 Command 搜索弹窗对话框 -->
+<div
+  id="search-modal-backdrop"
+  class="fixed inset-0 z-50 bg-black/50 dark:bg-black/60 hidden items-start justify-center p-3 pt-3 sm:p-4 sm:pt-[12vh] overscroll-contain"
+  role="dialog"
+  aria-modal="true"
+  aria-label={dialogAriaLabel}
+  data-locale={locale}
+  data-locale-prefix={localePrefix}
+  data-match-prefix={matchPrefix}
+  data-match-suffix={matchSuffix}
+>
+  <div
+    id="search-modal-dialog"
+    class="search-modal-box w-full max-w-xl rounded-xl bg-surface border border-border shadow-lg overflow-hidden flex flex-col max-h-[min(640px,calc(100dvh-24px))] sm:max-h-[72vh] transition-[opacity,transform] duration-base ease-out -translate-y-2 scale-[0.98] opacity-0"
+  >
+    <!-- 对话框顶部输入栏 -->
+    <div class="h-14 px-4 border-b border-border-soft flex items-center gap-3 bg-surface">
+      <Icon name="Search" size={18} class="text-text-muted flex-shrink-0" />
+      <input
+        type="text"
+        id="modal-search-input"
+        placeholder={inputPlaceholder}
+        class="flex-1 min-w-0 h-full bg-transparent text-body text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:outline-none"
+        autocomplete="off"
+        role="combobox"
+        aria-expanded="false"
+        aria-controls="modal-results-list"
+        aria-autocomplete="list"
+        aria-label={dialogAriaLabel}
+      />
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <span id="modal-search-spinner" class="hidden text-text-muted" aria-hidden="true">
+          <span class="inline-block motion-safe:animate-spin">
+            <Icon name="Loader2" size={15} />
+          </span>
+        </span>
+        <kbd class="kbd hidden sm:inline-flex">ESC</kbd>
+        <button
+          type="button"
+          id="modal-close-btn"
+          class="btn btn-ghost btn-icon h-8 w-8 sm:hidden"
+          aria-label={closeAriaLabel}
+          data-tooltip={closeAriaLabel}
+        >
+          <Icon name="X" size={16} />
+        </button>
+      </div>
+    </div>
+
+    <!-- 对话框主体内容滚动区域 -->
+    <div class="flex-1 overflow-y-auto overscroll-contain p-2 sm:p-3 space-y-4" id="modal-scroll-container">
+      <!-- 默认状态：大厂官方标志推荐列表 (Featured Logos List) -->
+      <div id="modal-featured-section" class="space-y-2">
+        <div class="flex items-center justify-between px-2 pt-1 text-caption text-text-muted">
+          <div class="flex items-center gap-1.5 font-medium text-text-secondary">
+            <Icon name="Sparkles" size={14} class="text-accent" />
+            <span>{featuredTitle}</span>
+          </div>
+          <span>{featuredBadge}</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1" id="modal-featured-grid" set:html={featuredGridHtml} />
+      </div>
+
+      <!-- 搜索过滤结果列表 (动态渲染) -->
+      <div id="modal-results-section" class="hidden space-y-2">
+        <div class="px-2 text-caption text-text-muted flex items-center justify-between">
+          <span id="modal-results-count" role="status" aria-live="polite">{featuredBadge}</span>
+          <span>{enterHint}</span>
+        </div>
+        <div id="modal-results-list" class="space-y-0.5" role="listbox" aria-label={dialogAriaLabel}>
+          <!-- JS 动态注入搜索结果 -->
+        </div>
+      </div>
+
+      <!-- 空结果提示 -->
+      <div id="modal-no-results" class="hidden py-10 text-center space-y-2">
+        <div class="w-10 h-10 rounded-full bg-surface-2 border border-border mx-auto flex items-center justify-center text-text-muted">
+          <Icon name="SearchX" size={18} />
+        </div>
+        <div class="text-body-sm font-medium text-text-primary">{noMatchTitle}</div>
+        <div class="text-caption text-text-secondary">{noMatchDesc}</div>
+      </div>
+
+      <!-- 检索失败提示：与空结果区分，避免把限流或故障误读为无匹配 -->
+      <div id="modal-error" class="hidden py-10 text-center space-y-2">
+        <div class="w-10 h-10 rounded-full bg-surface-2 border border-border mx-auto flex items-center justify-center text-text-muted">
+          <Icon name="CloudOff" size={18} />
+        </div>
+        <div class="text-body-sm font-medium text-text-primary">{errorTitle}</div>
+        <div class="text-caption text-text-secondary">{errorDesc}</div>
+      </div>
+    </div>
+
+    <!-- 对话框底部快捷操作指引 -->
+    <div class="hidden sm:flex h-10 px-4 border-t border-border-soft bg-surface-2/40 items-center justify-between text-caption text-text-muted">
+      <div class="flex items-center gap-3">
+        <span class="flex items-center gap-1">
+          <kbd class="px-1.5 py-0.5 rounded bg-surface text-[10px] text-text-muted shadow-xs">↑↓</kbd>
+          <span>{navHintNavigate}</span>
+        </span>
+        <span class="flex items-center gap-1">
+          <kbd class="px-1.5 py-0.5 rounded bg-surface text-[10px] text-text-muted shadow-xs">↵</kbd>
+          <span>{navHintOpen}</span>
+        </span>
+        <span class="flex items-center gap-1">
+          <kbd class="px-1.5 py-0.5 rounded bg-surface text-[10px] text-text-muted shadow-xs">ESC</kbd>
+          <span>{navHintExit}</span>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { initSearchModal } from '../client/search-modal';
+  initSearchModal();
+</script>

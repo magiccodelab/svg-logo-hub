@@ -1,0 +1,50 @@
+{
+  "name": "svg-logo-hub",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_ENV=development bun run scripts/dev.ts",
+    "dev:force": "NODE_ENV=development bun run scripts/dev.ts --force",
+    "dev:stop": "astro dev stop",
+    "dev:status": "astro dev status",
+    "dev:logs": "astro dev logs --follow",
+    "build": "NODE_ENV=production astro build && NODE_ENV=production bun run scripts/postbuild.ts",
+    "dist": "NODE_ENV=production astro build && NODE_ENV=production bun run scripts/postbuild.ts",
+    "start": "NODE_ENV=production PORT=34567 HOST=0.0.0.0 bun ./dist/server/entry.mjs",
+    "prestart": "bun run scripts/ensure-db.ts",
+    "preview": "NODE_ENV=production PORT=34567 HOST=0.0.0.0 bun ./dist/server/entry.mjs",
+    "prepreview": "bun run scripts/ensure-db.ts",
+    "check": "astro check",
+    "test": "bun test",
+    "import:library": "bun run scripts/import-library.ts",
+    "import:svglogo": "bun run import:library",
+    "seed": "bun run scripts/seed-db.ts",
+    "reset": "bun run scripts/seed-db.ts --reset",
+    "db:seed": "bun run seed",
+    "db:reset": "bun run reset",
+    "i18n:traditional": "bun run scripts/i18n/generate-traditional.ts",
+    "og:cover": "bun run scripts/generate-og-cover.ts",
+    "icons": "bun run scripts/generate-icons.ts",
+    "icons:map": "bun run scripts/generate-icon-map.ts",
+    "setup": "bun install && bun run seed",
+    "fresh": "bun run import:library && bun run reset && bun run dist"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.6",
+    "@astrojs/tailwind": "^6.0.2",
+    "@modelcontextprotocol/server": "^2.0.0",
+    "astro": "^7.3.3",
+    "lucide": "^1.47.0",
+    "pinyin-pro": "^3.29.4",
+    "sharp": "^0.35.4",
+    "tailwindcss": "^3.4.17",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "@types/bun": "^1.4.2",
+    "opencc-js": "1.4.2",
+    "typescript": "^6"
+  }
+}

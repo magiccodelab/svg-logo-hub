@@ -1,0 +1,46 @@
+---
+import Icon from './Icon.astro';
+import { getCategoryIcon } from '../data/categories';
+import { formatCount } from '../i18n/explorer-copy';
+import type { Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+import type { ListingUrlOverrides } from '../server/page-loaders';
+import type { Category } from '../server/types';
+
+interface Props {
+  locale: Locale;
+  categories: Category[];
+  activeCategory: string;
+  q: string;
+  rel?: string;
+  buildUrl: (overrides: ListingUrlOverrides) => string;
+}
+
+const { locale, categories, activeCategory, q, rel, buildUrl } = Astro.props;
+const label = useTranslations(locale).explorer.categoriesLabel;
+---
+
+<nav
+  id="category-tabs"
+  data-drag-scroll
+  class="edge-fade -mx-4 sm:-mx-6 lg:mx-0 px-4 sm:px-6 lg:px-0 flex items-center gap-2 overflow-x-auto scrollbar-none pb-1"
+  aria-label={label}
+>
+  {categories.map((cat) => {
+    const isActive = cat.key === activeCategory;
+    const isEmpty = Boolean(q) && cat.count === 0 && !isActive;
+    return (
+      <a
+        href={buildUrl({ category: cat.key, page: 1 })}
+        rel={rel}
+        aria-current={isActive ? 'page' : undefined}
+        data-empty={isEmpty ? 'true' : undefined}
+        class="tab-pill shrink-0"
+      >
+        <Icon name={getCategoryIcon(cat.key)} size={15} class="tab-pill-icon" />
+        <span>{cat.name}</span>
+        <span class="tab-count">{formatCount(locale, cat.count)}</span>
+      </a>
+    );
+  })}
+</nav>

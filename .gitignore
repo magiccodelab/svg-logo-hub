@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.astro/
+vendor/
+.env
+.env.*
+# 环境差异配置文件只含非敏感项（NODE_ENV / SITE_URL），随仓库版本化；密钥一律留在忽略的 .env / .env.local
+!.env.example
+!.env.development
+!.env.production
+scripts/.cache/
+.DS_Store
+data/*.db-wal
+data/*.db-shm
+data/*.idx
+# 数据库快照 data/logos.db 与 public/logos/library/ 随仓库保留，确保开箱即用。
+# 运行时 WAL 与临时缓存不入库。
+*.log
+.playwright-mcp/
+.kilo/
+scripts/deploy.env

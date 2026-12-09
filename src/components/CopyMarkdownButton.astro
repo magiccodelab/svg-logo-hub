@@ -1,0 +1,73 @@
+---
+import Icon from './Icon.astro';
+import type { Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  /** 站点内可复制的 Markdown 地址，例如 /ai/api.md */
+  path: string;
+  label?: string;
+  locale?: Locale;
+}
+
+const { path, locale = 'zh-CN', label } = Astro.props;
+const copy = useTranslations(locale).copyMarkdown;
+const resolvedLabel = label ?? copy.label;
+const copiedLabel = copy.copied;
+const copiedToast = copy.copiedToast;
+const failedToast = copy.failedToast;
+const id = `copy-markdown-${path.replace(/[^a-z0-9]+/gi, '-')}`;
+---
+
+<button
+  type="button"
+  id={id}
+  data-markdown-path={path}
+  data-copied-label={copiedLabel}
+  data-copied-toast={copiedToast}
+  data-failed-toast={failedToast}
+  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface-2 hover:bg-surface-2/80 border border-border text-caption font-medium text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+>
+  <Icon name="ClipboardCopy" size={14} class="text-accent" />
+  <span data-copy-label>{resolvedLabel}</span>
+</button>
+
+<script is:inline>
+  (function () {
+    const buttons = document.querySelectorAll('button[data-markdown-path]');
+    buttons.forEach((button) => {
+      if (button.dataset.bound === '1') return;
+      button.dataset.bound = '1';
+
+      button.addEventListener('click', async () => {
+        const path = button.getAttribute('data-markdown-path');
+        // 文案由服务端按页面语言写入 data-* 属性
+        const copiedLabel = button.getAttribute('data-copied-label') || '';
+        const copiedToast = button.getAttribute('data-copied-toast') || '';
+        const failedToast = button.getAttribute('data-failed-toast') || '';
+        const label = button.querySelector('[data-copy-label]');
+        const original = label ? label.textContent : '';
+        if (!path) return;
+
+        try {
+          const response = await fetch(path, { headers: { Accept: 'text/markdown' } });
+          if (!response.ok) throw new Error(String(response.status));
+          const markdown = await response.text();
+
+          if (!window.copyText) throw new Error('copy unavailable');
+          await window.copyText(markdown);
+
+          if (label) {
+            label.textContent = copiedLabel;
+            window.setTimeout(() => {
+              label.textContent = original;
+            }, 2000);
+          }
+          if (window.showToast) window.showToast(copiedToast);
+        } catch (error) {
+          if (window.showToast) window.showToast(failedToast);
+        }
+      });
+    });
+  })();
+</script>

@@ -1,0 +1,31 @@
+---
+import HomeView from '../views/HomeView.astro';
+import { loadHomePageData } from '../server/page-loaders';
+import NotFoundView from '../views/NotFoundView.astro';
+import { DEFAULT_LOCALE } from '../i18n/config';
+
+const locale = DEFAULT_LOCALE;
+const data = loadHomePageData(Astro.url, locale);
+if (data.kind === 'redirect') {
+  return Astro.redirect(data.location, data.status);
+}
+if (data.kind === 'not_found') Astro.response.status = 404;
+---
+
+{data.kind === 'ok' ? (
+  <HomeView
+    locale={locale}
+    logos={data.logos}
+    categories={data.categories}
+    total={data.total}
+    totalAll={data.totalAll}
+    page={data.page}
+    totalPages={data.totalPages}
+    pageSize={data.pageSize}
+    q={data.q}
+    sort={data.sort}
+    order={data.order}
+  />
+) : (
+  <NotFoundView locale={locale} />
+)}

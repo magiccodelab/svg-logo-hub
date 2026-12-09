@@ -1,0 +1,66 @@
+---
+import Icon from './Icon.astro';
+import { externalRel, type ZisudaSectionData } from '../data/zisuda-ecosystem';
+
+interface Props {
+  section: ZisudaSectionData | null;
+}
+
+const { section } = Astro.props;
+const gridCols = section && section.items.length === 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3';
+---
+
+{section && section.items.length > 0 && (
+  <section class="space-y-4" aria-labelledby="zisuda-ecosystem-title">
+    <div class="flex items-end justify-between gap-4 flex-wrap">
+      <div class="space-y-1 min-w-0">
+        <p class="text-[11px] font-medium tracking-wide text-accent">{section.eyebrow}</p>
+        <h2 id="zisuda-ecosystem-title" class="text-h3 font-semibold text-text-primary">{section.title}</h2>
+        <p class="text-caption text-text-secondary leading-relaxed max-w-2xl">{section.desc}</p>
+      </div>
+      <a
+        href={section.moreUrl}
+        target="_blank"
+        rel={externalRel(section.moreFollow)}
+        class="btn btn-ghost btn-sm shrink-0 -mr-2 text-text-secondary hover:text-text-primary"
+      >
+        <span>{section.moreLabel}</span>
+        <Icon name="ArrowUpRight" size={14} />
+      </a>
+    </div>
+
+    <div class={`grid grid-cols-1 ${gridCols} gap-3 sm:gap-4`}>
+      {section.items.map((item) => (
+        <a
+          href={item.url}
+          target="_blank"
+          rel={externalRel(item.follow)}
+          data-ecosystem-link={item.id}
+          class="card p-4 sm:p-5 flex flex-col justify-between gap-3 group hover:border-border-strong transition-colors duration-fast"
+        >
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="w-9 h-9 rounded-full bg-accent/10 text-accent flex items-center justify-center shrink-0">
+                <Icon name={item.icon} size={17} />
+              </span>
+              <span class="chip chip-outline text-[11px]">{item.tag}</span>
+            </div>
+            <h3 class="text-body-sm font-semibold text-text-primary group-hover:text-accent transition-colors duration-fast leading-snug">
+              {item.name}
+            </h3>
+            <p class="text-caption text-text-secondary leading-relaxed">{item.desc}</p>
+          </div>
+
+          <span class="inline-flex items-center gap-1 text-caption font-medium text-accent pt-1">
+            <span>前往使用</span>
+            <Icon
+              name="ArrowUpRight"
+              size={13}
+              class="transition-transform duration-fast group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            />
+          </span>
+        </a>
+      ))}
+    </div>
+  </section>
+)}

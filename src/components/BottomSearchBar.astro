@@ -1,0 +1,172 @@
+---
+import Icon from './Icon.astro';
+import Dropdown from './Dropdown.astro';
+import { CATEGORY_DEFS, getCategoryName } from '../data/categories';
+import { localePath, stripLocalePrefix, type Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  placeholder?: string;
+  locale?: Locale;
+  /** 页面级快捷操作；缺省时右侧显示「回到顶部」 */
+  action?: { href: string; label: string; icon: string };
+}
+
+const { locale = 'zh-CN', placeholder, action } = Astro.props;
+const t = useTranslations(locale);
+
+const d = t.dock;
+const resolvedPlaceholder = placeholder ?? d.placeholder;
+const openAriaLabel = d.openLabel;
+const backToTopLabel = d.backToTop;
+const dockLabel = d.dockLabel;
+const homeLabel = d.home;
+const searchLabel = d.search;
+const categoryLabel = d.categories;
+const categoryMenuTitle = d.categoryMenuTitle;
+const prompts = d.prompts;
+
+const barePath = stripLocalePrefix(Astro.url.pathname).barePath.split('?')[0] || '/';
+const isHome = barePath === '/';
+const activeCategory = barePath.startsWith('/category/') ? decodeURIComponent(barePath.slice('/category/'.length)) : '';
+const categoryItems = CATEGORY_DEFS.map((def) => ({
+  key: def.key,
+  name: getCategoryName(def.key, locale) || def.name,
+  icon: def.icon,
+  href: localePath(`/category/${def.key}`, locale),
+  isActive: def.key === activeCategory,
+}));
+const currentCategory = categoryItems.find((cat) => cat.isActive);
+
+const item =
+  'dock-item relative inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full text-body-sm font-medium select-none touch-manipulation active:scale-[0.94]';
+const itemIdle = 'text-text-secondary hover:text-text-primary hover:bg-surface-2 dark:hover:bg-surface-3';
+const itemCurrent = 'bg-accent/[0.14] text-accent';
+---
+
+<!--
+  底部胶囊：向下滚动时让出视野，向上滚动或停下后回到原位。
+  只动 transform / opacity，小面积毛玻璃，滚动监听经 rAF 合并。
+-->
+<nav
+  id="bottom-floating-search"
+  class="dock fixed left-1/2 z-30 w-[calc(100vw-24px)] max-w-md sm:w-max sm:max-w-[calc(100vw-24px)]"
+  aria-label={dockLabel}
+  data-hidden="false"
+  data-prompts={JSON.stringify(prompts)}
+>
+  <div class="glass flex items-center gap-1 p-1.5 rounded-full w-full">
+    <a
+      href={localePath('/', locale)}
+      class={`${item} ${isHome ? itemCurrent : itemIdle} hidden min-[400px]:inline-flex`}
+      aria-label={homeLabel}
+      aria-current={isHome ? 'page' : undefined}
+      data-tooltip={homeLabel}
+    >
+      <Icon name="House" size={19} />
+    </a>
+
+    <button
+      type="button"
+      id="dock-search-btn"
+      class={`${item} ${itemIdle} flex-1 min-w-0 justify-start px-3.5 sm:w-80 sm:flex-none`}
+      aria-label={openAriaLabel}
+      aria-haspopup="dialog"
+    >
+      <Icon name="Search" size={18} class="shrink-0" />
+      <span id="bottom-search-placeholder" class="flex-1 min-w-0 truncate text-left font-normal text-text-muted transition-opacity duration-base">
+        <span class="sm:hidden">{searchLabel}</span>
+        <span class="hidden sm:inline">{resolvedPlaceholder}</span>
+      </span>
+      <kbd class="kbd hidden sm:inline-flex" data-shortcut-label>Ctrl K</kbd>
+    </button>
+
+    <Dropdown
+      id="dock-category"
+      label={categoryMenuTitle}
+      align="center"
+      side="top"
+      triggerClass={`${item} ${currentCategory ? itemCurrent : itemIdle} px-0 sm:px-3.5`}
+      triggerAttrs={{ 'data-tooltip': categoryMenuTitle }}
+      menuClass="dock-menu"
+    >
+      <Fragment slot="trigger">
+        <Icon name={currentCategory?.icon ?? 'Shapes'} size={19} class="shrink-0" />
+        <span class="hidden sm:inline max-w-36 truncate">{currentCategory?.name ?? categoryLabel}</span>
+        <span class="sr-only sm:hidden">{currentCategory?.name ?? categoryLabel}</span>
+        <Icon name="ChevronUp" size={14} class="dropdown-chevron hidden sm:block shrink-0 -mr-1" />
+      </Fragment>
+      <p class="dock-menu-title" aria-hidden="true">{categoryMenuTitle}</p>
+      <div class="dock-chips">
+        <a
+          href={localePath('/', locale)}
+          role="menuitem"
+          class="cat-chip"
+          style="--i: 0"
+          aria-current={isHome ? 'true' : undefined}
+        >
+          <Icon name="LayoutGrid" size={15} class="cat-chip-icon" />
+          <span>{t.navAll}</span>
+        </a>
+        {categoryItems.map((cat, index) => (
+          <a
+            href={cat.href}
+            role="menuitem"
+            class="cat-chip"
+            style={`--i: ${index + 1}`}
+            aria-current={cat.isActive ? 'true' : undefined}
+          >
+            <Icon name={cat.icon} size={15} class="cat-chip-icon" />
+            <span>{cat.name}</span>
+          </a>
+        ))}
+      </div>
+    </Dropdown>
+
+    <span class="mx-0.5 h-6 w-px shrink-0 bg-[color:var(--border-strong)]" aria-hidden="true"></span>
+
+    {action ? (
+      <a
+        href={action.href}
+        id="dock-action"
+        class={`${item} bg-accent text-white hover:bg-accent-hover px-0 min-[380px]:px-4`}
+        aria-label={action.label}
+        data-tooltip={action.label}
+      >
+        <Icon name={action.icon} size={18} class="shrink-0" />
+        <span class="hidden min-[380px]:inline">{action.label}</span>
+      </a>
+    ) : (
+      <button
+        type="button"
+        id="dock-top-btn"
+        class={`${item} ${itemIdle} disabled:opacity-40 disabled:pointer-events-none`}
+        aria-label={backToTopLabel}
+        data-tooltip={backToTopLabel}
+        disabled
+      >
+        <Icon name="ArrowUp" size={19} />
+      </button>
+    )}
+  </div>
+</nav>
+
+<style>
+  .dock {
+    bottom: calc(var(--dock-offset) + var(--safe-bottom));
+    transform: translate(-50%, 0);
+    transition: transform var(--duration-slow) var(--ease-out), opacity var(--duration-base) var(--ease);
+    will-change: transform;
+  }
+
+  .dock[data-hidden="true"] {
+    transform: translate(-50%, calc(100% + var(--dock-offset) + var(--safe-bottom) + 8px));
+    opacity: 0;
+    pointer-events: none;
+  }
+</style>
+
+<script>
+  import { initBottomDock } from '../client/bottom-dock';
+  initBottomDock();
+</script>

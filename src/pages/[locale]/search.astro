@@ -1,0 +1,36 @@
+---
+import SearchView from '../../views/SearchView.astro';
+import NotFoundView from '../../views/NotFoundView.astro';
+import { loadSearchPageData } from '../../server/page-loaders';
+import { DEFAULT_LOCALE, resolveRouteLocale } from '../../i18n/config';
+
+// 语言只由 URL 前缀决定：别名与大小写 301 到规范地址，非法前缀渲染 404 页面
+const locRes = resolveRouteLocale(Astro.params.locale, Astro.url);
+if (locRes.kind === 'redirect') {
+  return Astro.redirect(locRes.location, locRes.status);
+}
+const locale = locRes.kind === 'ok' ? locRes.locale : DEFAULT_LOCALE;
+const data = locRes.kind === 'ok' ? loadSearchPageData(Astro.url, locale) : ({ kind: 'not_found' } as const);
+if (data.kind === 'redirect') {
+  return Astro.redirect(data.location, data.status);
+}
+if (data.kind === 'not_found') Astro.response.status = 404;
+---
+
+{data.kind === 'ok' ? (
+  <SearchView
+    locale={locale}
+    mode={data.mode}
+    state={data.state}
+    canonicalUrl={data.canonicalUrl}
+    currentCategory={data.currentCategory}
+    logos={data.logos}
+    categories={data.categories}
+    total={data.total}
+    totalAll={data.totalAll}
+    page={data.page}
+    totalPages={data.totalPages}
+  />
+) : (
+  <NotFoundView locale={locale} />
+)}

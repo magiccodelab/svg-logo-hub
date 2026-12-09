@@ -1,0 +1,27 @@
+---
+import type { Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+import type { ListingUrlOverrides } from '../server/page-loaders';
+
+interface Props {
+  locale: Locale;
+  buildUrl: (overrides: ListingUrlOverrides) => string;
+}
+
+const { locale, buildUrl } = Astro.props;
+const m = useTranslations(locale).explorer;
+---
+
+<div class="flex items-center gap-2 flex-wrap text-caption">
+  <span class="text-text-muted">{m.popularLabel}</span>
+  {m.popularQueries.map((word) => (
+    <a
+      href={buildUrl({ q: word, page: 1 })}
+      rel="nofollow"
+      class="chip chip-outline hover:text-text-primary hover:border-border-strong"
+      data-quick-query={word}
+    >
+      {word}
+    </a>
+  ))}
+</div>

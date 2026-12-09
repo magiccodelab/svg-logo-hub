@@ -1,0 +1,178 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import ExplorerSearchForm from '../components/ExplorerSearchForm.astro';
+import ExplorerResults from '../components/ExplorerResults.astro';
+import PopularQueries from '../components/PopularQueries.astro';
+import ExplorerScript from '../components/ExplorerScript.astro';
+import type { Category, LogoItem } from '../server/types';
+import { buildSearchUrl, SEARCH_PATH, type ListingUrlOverrides, type SearchPageState } from '../server/page-loaders';
+import { getSiteUrl } from '../server/site';
+import { localePath, type Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+import { explorerHeroCopy, formatCount } from '../i18n/explorer-copy';
+import { getCategoryIcon } from '../data/categories';
+
+interface Props {
+  locale: Locale;
+  mode: 'landing' | 'results';
+  state: SearchPageState;
+  canonicalUrl: string;
+  currentCategory?: Category;
+  logos: LogoItem[];
+  categories: Category[];
+  total: number;
+  totalAll: number;
+  page: number;
+  totalPages: number;
+}
+
+const { locale, mode, state, canonicalUrl, currentCategory, logos, categories, total, totalAll, page, totalPages } =
+  Astro.props;
+
+const siteUrl = getSiteUrl();
+const t = useTranslations(locale);
+const m = t.explorer;
+const s = t.searchPage;
+const isLanding = mode === 'landing';
+const categoryName = currentCategory?.name ?? '';
+const searchBase = localePath(SEARCH_PATH, locale);
+const homeUrl = `${siteUrl}${localePath('/', locale)}`;
+const searchUrl = `${siteUrl}${searchBase}`;
+
+// 入口态与结果态共用同一套 DOM：两种态的文案都由服务端渲染，客户端切换时只切换 data-explorer-mode
+const hero = isLanding
+  ? { badge: m.heroBadgeAll(formatCount(locale, totalAll)), title: s.landingTitle, desc: s.landingDesc }
+  : explorerHeroCopy(locale, {
+      q: state.q,
+      activeCategory: state.category,
+      activeCategoryName: categoryName,
+      total,
+      totalAll,
+    });
+const searchPlaceholder =
+  state.category === 'all' ? m.searchPlaceholderAll : m.searchPlaceholderCategory(categoryName);
+const fullPageTitle = s.title({ q: state.q, page, categoryName });
+const metaDescription = s.description({ q: state.q, page, total, totalAll });
+const landingCategories = categories.filter((c) => c.key !== 'all');
+
+function buildUrl(overrides: ListingUrlOverrides): string {
+  return buildSearchUrl({ ...state, ...overrides }, locale);
+}
+
+const breadcrumbSchema = {
+  '@type': 'BreadcrumbList',
+  '@id': `${searchUrl}#breadcrumb`,
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: t.breadcrumbHome, item: homeUrl },
+    { '@type': 'ListItem', position: 2, name: s.breadcrumbCurrent, item: searchUrl },
+  ],
+};
+---
+
+<Layout
+  locale={locale}
+  title={fullPageTitle}
+  description={metaDescription}
+  keywords={s.keywords}
+  canonical={`${siteUrl}${canonicalUrl}`}
+  jsonLd={breadcrumbSchema}
+  noindex={true}
+>
+  <div
+    class="space-y-8 sm:space-y-10"
+    id="explorer-root"
+    data-explorer-mode={isLanding ? 'landing' : 'results'}
+    data-copied-toast={t.copiedSvgToast}
+    data-copy-failed-toast={t.copyFailedToast}
+  >
+    <section class="relative pt-1 sm:pt-3">
+      <div class="max-w-3xl space-y-5 min-w-0">
+        <p class="chip chip-outline">
+          <span class="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+          <span id="hero-badge" class="tabular-nums">{hero.badge}</span>
+        </p>
+
+        <div class="space-y-3">
+          <h1 id="hero-title" class="text-[30px] leading-[1.12] sm:text-display font-semibold text-text-primary tracking-tight text-balance">
+            {hero.title}
+          </h1>
+          <p id="hero-desc" class="text-body-sm sm:text-body text-text-secondary leading-relaxed max-w-prose">
+            {hero.desc}
+          </p>
+        </div>
+
+        <ExplorerSearchForm
+          locale={locale}
+          action={searchBase}
+          q={state.q}
+          placeholder={searchPlaceholder}
+          sort={state.sort}
+          order={state.order}
+          category={state.category}
+        />
+      </div>
+    </section>
+
+    <section id="search-landing" data-explorer-landing class="space-y-10">
+      <PopularQueries locale={locale} buildUrl={buildUrl} />
+
+      <div class="space-y-3">
+        <h2 class="text-body font-semibold text-text-primary">{s.tipsTitle}</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          {s.tips.map((tip) => (
+            <a
+              href={buildUrl({ q: tip.example, page: 1 })}
+              rel="nofollow"
+              data-quick-query={tip.example}
+              class="card p-4 space-y-1 hover:border-border-strong transition-colors duration-fast"
+            >
+              <span class="block text-caption text-text-muted">{tip.label}</span>
+              <span class="block text-body-sm font-semibold text-text-primary">{tip.example}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div class="space-y-1">
+          <h2 class="text-body font-semibold text-text-primary">{s.categoriesTitle}</h2>
+          <p class="text-caption text-text-secondary">{s.categoriesDesc}</p>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          {landingCategories.map((cat) => (
+            <a href={buildUrl({ category: cat.key, page: 1 })} class="card p-4 flex items-center gap-3 hover:border-border-strong transition-colors duration-fast">
+              <span class="w-9 h-9 shrink-0 rounded-full bg-accent/10 text-accent flex items-center justify-center">
+                <Icon name={getCategoryIcon(cat.key)} size={17} />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block text-body-sm font-semibold text-text-primary truncate">{cat.name}</span>
+                <span class="block text-caption tabular-nums text-text-muted">{formatCount(locale, cat.count)}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <div data-explorer-results>
+      <ExplorerResults
+        locale={locale}
+        logos={logos}
+        categories={categories}
+        activeCategory={state.category}
+        activeCategoryName={categoryName}
+        total={total}
+        page={page}
+        totalPages={totalPages}
+        q={state.q}
+        sort={state.sort}
+        order={state.order}
+        buildUrl={buildUrl}
+        resetHref={searchBase}
+      />
+    </div>
+  </div>
+
+  <ExplorerScript />
+</Layout>

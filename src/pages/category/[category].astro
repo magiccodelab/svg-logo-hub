@@ -1,0 +1,33 @@
+---
+import CategoryView from '../../views/CategoryView.astro';
+import { loadCategoryPageData } from '../../server/page-loaders';
+import NotFoundView from '../../views/NotFoundView.astro';
+import { DEFAULT_LOCALE } from '../../i18n/config';
+
+const locale = DEFAULT_LOCALE;
+const data = loadCategoryPageData(Astro.params.category, Astro.url, locale);
+if (data.kind === 'redirect') {
+  return Astro.redirect(data.location, data.status);
+}
+if (data.kind === 'not_found') Astro.response.status = 404;
+---
+
+{data.kind === 'ok' ? (
+  <CategoryView
+    locale={locale}
+    categoryKey={data.categoryKey}
+    currentCategory={data.currentCategory}
+    logos={data.logos}
+    categories={data.categories}
+    total={data.total}
+    totalAll={data.totalAll}
+    page={data.page}
+    totalPages={data.totalPages}
+    pageSize={data.pageSize}
+    q={data.q}
+    sort={data.sort}
+    order={data.order}
+  />
+) : (
+  <NotFoundView locale={locale} />
+)}

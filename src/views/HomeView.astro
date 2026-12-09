@@ -1,0 +1,112 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LogoExplorer from '../components/LogoExplorer.astro';
+import type { Category, LogoItem } from '../server/types';
+import type { SortOption, SortOrder } from '../server/db';
+import { buildListingUrl, type ListingUrlOverrides } from '../server/page-loaders';
+import { getSiteUrl } from '../server/site';
+import { localePath, type Locale } from '../i18n/config';
+import { localizeLogo } from '../i18n/dictionaries';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  locale: Locale;
+  logos: LogoItem[];
+  categories: Category[];
+  total: number;
+  totalAll: number;
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  q: string;
+  sort: SortOption;
+  order: SortOrder;
+}
+
+const {
+  locale,
+  logos,
+  categories,
+  total,
+  totalAll,
+  page,
+  totalPages,
+  pageSize,
+  q,
+  sort,
+  order,
+} = Astro.props;
+
+const siteUrl = getSiteUrl();
+const t = useTranslations(locale);
+const allCategoryName = categories.find((c) => c.key === 'all')?.name ?? t.navAll;
+
+function buildUrl(overrides: ListingUrlOverrides): string {
+  return buildListingUrl({ category: 'all', q, page, sort, order }, overrides, locale);
+}
+
+const barePath = page > 1 ? `/?page=${page}` : '/';
+const canonical = `${siteUrl}${localePath(barePath, locale)}`;
+const isDefaultListing = !q && sort === 'default';
+const prevPageUrl =
+  isDefaultListing && page > 1
+    ? `${siteUrl}${localePath(page - 1 > 1 ? `/?page=${page - 1}` : '/', locale)}`
+    : undefined;
+const nextPageUrl =
+  isDefaultListing && page < totalPages
+    ? `${siteUrl}${localePath(`/?page=${page + 1}`, locale)}`
+    : undefined;
+
+const fullPageTitle = t.home.title({ q, page });
+const metaDescription = t.home.description({ q, page, total, totalAll });
+const itemListName = t.home.itemListName(q);
+const suffixLabel = t.vectorLogoSuffix;
+
+const itemListSchema = {
+  "@type": "ItemList",
+  "@id": `${canonical}#itemlist`,
+  "name": itemListName,
+  "inLanguage": locale,
+  "numberOfItems": total,
+  "itemListElement": logos.map((logo, index) => {
+    const locLogo = localizeLogo(logo, locale);
+    return {
+      "@type": "ListItem",
+      "position": (page - 1) * pageSize + index + 1,
+      "name": `${locLogo.displayName} ${suffixLabel}`,
+      "url": `${siteUrl}${localePath(`/logo/${logo.slug}`, locale)}`
+    };
+  })
+};
+---
+
+<Layout
+  locale={locale}
+  barePath={barePath}
+  title={fullPageTitle}
+  description={metaDescription}
+  keywords={t.defaultKeywords}
+  canonical={canonical}
+  prevPageUrl={prevPageUrl}
+  nextPageUrl={nextPageUrl}
+  jsonLd={itemListSchema}
+  noindex={Boolean(q) || sort !== 'default'}
+  googleSiteVerification="PQ1YNjkzyXy0jiwMBTEX52YiHwS3uBRNetOAJFO26Ck"
+  baiduSiteVerification="codeva-RWhTa480jv"
+>
+  <LogoExplorer
+    locale={locale}
+    logos={logos}
+    categories={categories}
+    activeCategory="all"
+    activeCategoryName={allCategoryName}
+    total={total}
+    totalAll={totalAll}
+    page={page}
+    totalPages={totalPages}
+    q={q}
+    sort={sort}
+    order={order}
+    buildUrl={buildUrl}
+  />
+</Layout>

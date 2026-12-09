@@ -1,0 +1,14 @@
+---
+import LicensesView from '../../views/LicensesView.astro';
+import NotFoundView from '../../views/NotFoundView.astro';
+import { DEFAULT_LOCALE, resolveRouteLocale } from '../../i18n/config';
+
+const locRes = resolveRouteLocale(Astro.params.locale, Astro.url);
+if (locRes.kind === 'redirect') {
+  return Astro.redirect(locRes.location, locRes.status);
+}
+const locale = locRes.kind === 'ok' ? locRes.locale : DEFAULT_LOCALE;
+if (locRes.kind === 'not_found') Astro.response.status = 404;
+---
+
+{locRes.kind === 'ok' ? <LicensesView locale={locale} /> : <NotFoundView locale={locale} />}

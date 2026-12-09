@@ -1,0 +1,78 @@
+---
+// 全站下拉选择：外观与交互自定义，值仍由原生 <select> 承载，
+// 因此表单提交、脚本读取 .value / .disabled 与 change 事件都照常工作。
+// 行为由 src/client/ui-controls.ts 统一接管。
+import Icon from './Icon.astro';
+
+interface Props {
+  id: string;
+  /** 无障碍名称；有可见标题时传 labelledBy 指向它 */
+  label: string;
+  labelledBy?: string;
+  name?: string;
+  options: Array<{ value: string | number; label: string; disabled?: boolean }>;
+  value?: string | number;
+  isDisabled?: boolean;
+  align?: 'start' | 'end';
+  side?: 'bottom' | 'top';
+  size?: 'sm' | 'md';
+  class?: string;
+  menuClass?: string;
+}
+
+const {
+  id,
+  label,
+  labelledBy,
+  name,
+  options,
+  value = options[0]?.value,
+  isDisabled = false,
+  align = 'start',
+  side = 'bottom',
+  size = 'md',
+  class: className = '',
+  menuClass = '',
+} = Astro.props;
+
+const selected = options.find((o) => String(o.value) === String(value)) ?? options[0];
+const triggerId = `${id}-trigger`;
+---
+
+<div class={`dropdown select ${className}`} data-select data-align={align} data-side={side}>
+  <select id={id} name={name} class="sr-only" tabindex="-1" aria-hidden="true" disabled={isDisabled}>
+    {options.map((o) => (
+      <option value={o.value} selected={String(o.value) === String(selected?.value)} disabled={o.disabled}>{o.label}</option>
+    ))}
+  </select>
+  <button
+    type="button"
+    id={triggerId}
+    class={`select-trigger ${size === 'sm' ? 'select-trigger-sm' : ''}`}
+    aria-haspopup="listbox"
+    aria-expanded="false"
+    aria-controls={`${id}-listbox`}
+    aria-label={labelledBy ? undefined : label}
+    aria-labelledby={labelledBy ? `${labelledBy} ${triggerId}` : undefined}
+    disabled={isDisabled}
+    data-select-trigger
+  >
+    <span class="truncate" data-select-value>{selected?.label}</span>
+    <Icon name="ChevronDown" size={14} class="select-chevron shrink-0" />
+  </button>
+  <div id={`${id}-listbox`} class={`dropdown-menu popover p-1.5 ${menuClass}`} role="listbox" aria-label={label} data-select-menu hidden>
+    {options.map((o) => (
+      <div
+        role="option"
+        tabindex="-1"
+        class="menu-item select-option"
+        data-value={o.value}
+        aria-selected={String(o.value) === String(selected?.value) ? 'true' : 'false'}
+        aria-disabled={o.disabled ? 'true' : undefined}
+      >
+        <span class="truncate">{o.label}</span>
+        <Icon name="Check" size={14} class="select-check shrink-0" />
+      </div>
+    ))}
+  </div>
+</div>

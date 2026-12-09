@@ -1,0 +1,32 @@
+---
+import type { Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const m = useTranslations(locale).explorer;
+
+const stageOptions = [
+  { key: 'paper', label: m.stagePaper, swatch: 'bg-stage-paper ring-1 ring-inset ring-black/10' },
+  { key: 'ink', label: m.stageInk, swatch: 'bg-stage-ink ring-1 ring-inset ring-white/15' },
+  { key: 'checker', label: m.stageChecker, swatch: 'bg-transparency-grid ring-1 ring-inset ring-black/10' },
+];
+---
+
+<div class="segmented" role="group" aria-label={m.stagePicker} id="stage-picker">
+  {stageOptions.map((opt) => (
+    <button
+      type="button"
+      class="segmented-item w-8 px-0"
+      data-stage-option={opt.key}
+      aria-pressed={opt.key === 'paper' ? 'true' : 'false'}
+      aria-label={opt.label}
+      data-tooltip={opt.label}
+    >
+      <span class={`w-3.5 h-3.5 rounded-full ${opt.swatch}`} aria-hidden="true"></span>
+    </button>
+  ))}
+</div>

@@ -1,0 +1,185 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import { getContactEmail, getSiteUrl } from '../server/site';
+import { localePath, type Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+import { websiteId } from '../server/seo';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const siteUrl = getSiteUrl();
+const t = useTranslations(locale);
+const barePath = '/copyright';
+const pageUrl = `${siteUrl}${localePath(barePath, locale)}`;
+const homeUrl = `${siteUrl}${localePath('/', locale)}`;
+
+const copy = t.copyright;
+
+const breadcrumbSchema = {
+  "@type": "BreadcrumbList",
+  "@id": `${pageUrl}#breadcrumb`,
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": t.breadcrumbHome,
+      "item": homeUrl
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": copy.breadcrumbCurrent,
+      "item": pageUrl
+    }
+  ]
+};
+
+const webPageSchema = {
+  "@type": "WebPage",
+  "@id": `${pageUrl}#webpage`,
+  "url": pageUrl,
+  "name": copy.metaTitle,
+  "description": copy.metaDesc,
+  "inLanguage": locale,
+  "isPartOf": {
+    "@id": websiteId(siteUrl, locale)
+  },
+  "breadcrumb": {
+    "@id": `${pageUrl}#breadcrumb`
+  }
+};
+
+const pageSchemas = [breadcrumbSchema, webPageSchema];
+---
+
+<Layout
+  locale={locale}
+  barePath={barePath}
+  title={copy.metaTitle}
+  description={copy.metaDesc}
+  canonical={pageUrl}
+  jsonLd={pageSchemas}
+>
+  <div class="max-w-4xl mx-auto space-y-12">
+    <!-- 面包屑导航 -->
+    <nav class="flex items-center gap-2 text-caption text-text-secondary">
+      <a href={localePath('/', locale)} class="hover:text-text-primary transition-colors">{t.breadcrumbHome}</a>
+      <Icon name="ChevronRight" size={14} />
+      <span class="text-text-primary font-medium">{copy.breadcrumbCurrent}</span>
+    </nav>
+
+    <!-- 头部说明 -->
+    <div class="space-y-4">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-2 border border-border text-caption text-accent font-medium">
+        <Icon name="ShieldCheck" size={14} />
+        <span>{copy.badge}</span>
+      </div>
+      <h1 class="text-h1 font-bold text-text-primary tracking-tight">{copy.h1}</h1>
+      <p class="text-body text-text-secondary leading-relaxed">
+        {copy.lead}
+      </p>
+    </div>
+
+    <!-- 法律依据卡片 -->
+    <div class="p-6 rounded-lg bg-surface border border-border space-y-4 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-md bg-surface-2 flex items-center justify-center text-accent">
+          <Icon name="BookOpen" size={20} />
+        </div>
+        <div>
+          <h2 class="text-h3 font-semibold text-text-primary">{copy.lawTitle}</h2>
+          <span class="text-caption text-text-muted">{copy.lawSub}</span>
+        </div>
+      </div>
+      <p class="text-body-sm text-text-secondary leading-relaxed">
+        {copy.lawIntro}
+      </p>
+      <div class="p-4 rounded-md bg-surface-2 border border-border text-caption text-text-primary space-y-2 leading-relaxed">
+        <p>{copy.clause1}</p>
+        <p>{copy.clause2}</p>
+        <p>{copy.clause3}</p>
+      </div>
+      <p class="text-body-sm text-text-secondary leading-relaxed">
+        {copy.lawOutro}
+      </p>
+    </div>
+
+    <!-- 权属声明 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="p-6 rounded-lg bg-surface border border-border space-y-3 shadow-sm">
+        <div class="flex items-center gap-2 text-accent">
+          <Icon name="Award" size={18} />
+          <h3 class="text-body font-semibold text-text-primary">{copy.ownerTitle}</h3>
+        </div>
+        <p class="text-body-sm text-text-secondary leading-relaxed">
+          {copy.ownerDesc}
+        </p>
+      </div>
+
+      <div class="p-6 rounded-lg bg-surface border border-border space-y-3 shadow-sm">
+        <div class="flex items-center gap-2 text-danger">
+          <Icon name="AlertTriangle" size={18} />
+          <h3 class="text-body font-semibold text-text-primary">{copy.nonCommTitle}</h3>
+        </div>
+        <p class="text-body-sm text-text-secondary leading-relaxed">
+          {copy.nonCommDesc}
+        </p>
+      </div>
+    </div>
+
+    <!-- 开源数据源与许可证入口 -->
+    <div class="p-6 rounded-lg bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-2 text-accent">
+          <Icon name="GitBranch" size={18} />
+          <h2 class="text-body font-semibold text-text-primary">{copy.licensesCardTitle}</h2>
+        </div>
+        <p class="text-body-sm text-text-secondary leading-relaxed">
+          {copy.licensesCardDesc}
+        </p>
+      </div>
+      <a
+        href={localePath('/licenses', locale)}
+        class="btn btn-secondary shrink-0 inline-flex items-center gap-1.5"
+      >
+        <Icon name="FileCheck2" size={15} />
+        <span>{copy.licensesCardBtn}</span>
+      </a>
+    </div>
+
+    <!-- 侵权下架通道 -->
+    <div id="dmca" class="p-6 rounded-lg bg-surface border border-border space-y-4 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-md bg-surface-2 flex items-center justify-center text-accent">
+          <Icon name="MailCheck" size={20} />
+        </div>
+        <div>
+          <h2 class="text-h3 font-semibold text-text-primary">{copy.dmcaTitle}</h2>
+          <span class="text-caption text-text-muted">{copy.dmcaSub}</span>
+        </div>
+      </div>
+      <p class="text-body-sm text-text-secondary leading-relaxed">
+        {copy.dmcaIntro}
+      </p>
+      <div class="p-4 rounded-md bg-surface-2 border border-border space-y-2 text-caption text-text-secondary">
+        <div class="flex items-center gap-2 text-text-primary font-medium">
+          <Icon name="Send" size={14} class="text-accent" />
+          <span>{copy.dmcaEmail.replace('{email}', getContactEmail())}</span>
+        </div>
+        <p>{copy.dmcaListIntro}</p>
+        <ul class="list-disc list-inside space-y-1 pl-1">
+          <li>{copy.dmcaItem1}</li>
+          <li>{copy.dmcaItem2}</li>
+          <li>{copy.dmcaItem3}</li>
+        </ul>
+      </div>
+      <p class="text-caption text-text-muted leading-relaxed">
+        {copy.dmcaFooter}
+      </p>
+    </div>
+  </div>
+</Layout>

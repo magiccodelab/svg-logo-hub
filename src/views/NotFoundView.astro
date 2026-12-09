@@ -1,0 +1,54 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import { getCategories } from '../server/db';
+import { localePath, type Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  locale: Locale;
+}
+
+// 调用方负责设置 404 状态码（Astro.response.status = 404），本视图只负责按语言渲染内容
+const { locale } = Astro.props;
+const t = useTranslations(locale);
+const copy = t.notFound;
+const categories = getCategories(locale).filter((c) => c.key !== 'all').slice(0, 6);
+---
+
+<Layout locale={locale} title={copy.metaTitle} description={copy.metaDesc} noindex={true}>
+  <div class="max-w-2xl mx-auto text-center py-16 space-y-8">
+    <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-surface-2 border border-border text-accent mx-auto">
+      <Icon name="Compass" size={40} />
+    </div>
+
+    <div class="space-y-3">
+      <span class="text-caption font-semibold tracking-wider text-accent uppercase">HTTP 404</span>
+      <h1 class="text-h1 font-bold text-text-primary tracking-tight">{copy.h1}</h1>
+      <p class="text-body-sm text-text-secondary leading-relaxed max-w-md mx-auto">{copy.desc}</p>
+    </div>
+
+    <div class="flex items-center justify-center gap-3 flex-wrap">
+      <a href={localePath('/', locale)} class="btn btn-primary">
+        <Icon name="House" size={16} />
+        <span>{copy.home}</span>
+      </a>
+      <a href={localePath('/category/aigc', locale)} class="btn btn-secondary">
+        <Icon name="Sparkles" size={16} class="text-accent" />
+        <span>{copy.exploreAi}</span>
+      </a>
+    </div>
+
+    <div class="pt-8 border-t border-border-soft space-y-4">
+      <h2 class="text-caption font-semibold text-text-muted">{copy.popular}</h2>
+      <div class="flex flex-wrap justify-center gap-2">
+        {categories.map((cat) => (
+          <a href={localePath(`/category/${cat.key}`, locale)} class="chip chip-outline hover:text-text-primary hover:border-border-strong">
+            <span>{cat.name}</span>
+            <span class="text-[11px] text-text-muted tabular-nums">{cat.count}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </div>
+</Layout>

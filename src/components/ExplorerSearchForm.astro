@@ -1,0 +1,49 @@
+---
+import Icon from './Icon.astro';
+import { DEFAULT_SORT_ORDER, type SortOption, type SortOrder } from '../server/db';
+import type { Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  locale: Locale;
+  action: string;
+  q: string;
+  placeholder: string;
+  sort: SortOption;
+  order: SortOrder;
+  /** 搜索页需要把当前分类随表单提交；列表页分类已在路径中，不传 */
+  category?: string;
+}
+
+const { locale, action, q, placeholder, sort, order, category } = Astro.props;
+const m = useTranslations(locale).explorer;
+---
+
+<form method="get" action={action} class="group relative max-w-2xl" role="search" id="search-form">
+  {category && category !== 'all' && <input type="hidden" name="category" value={category} />}
+  {sort !== 'default' && <input type="hidden" name="sort" value={sort} />}
+  {sort !== 'default' && order !== DEFAULT_SORT_ORDER[sort] && <input type="hidden" name="order" value={order} />}
+  <label for="search-input" class="sr-only">{placeholder}</label>
+  <span class="absolute inset-y-0 left-0 pl-4 sm:pl-5 flex items-center pointer-events-none text-text-muted group-focus-within:text-accent transition-colors duration-fast">
+    <Icon name="Search" size={18} />
+  </span>
+  <input
+    type="search"
+    name="q"
+    id="search-input"
+    value={q}
+    placeholder={placeholder}
+    enterkeyhint="search"
+    class="w-full h-12 sm:h-14 pl-11 sm:pl-12 pr-28 rounded-2xl bg-surface border border-border text-body-sm sm:text-body text-text-primary placeholder:text-text-muted hover:border-border-strong focus:outline-none focus:border-accent/60 focus:ring-4 focus:ring-accent/[0.14] [&::-webkit-search-cancel-button]:hidden"
+    autocomplete="off"
+    aria-controls="logo-grid"
+  />
+  <div class="absolute inset-y-0 right-0 pr-1.5 sm:pr-2 flex items-center gap-1">
+    <button type="button" id="search-clear" class="hidden btn btn-ghost btn-icon btn-sm" aria-label={m.clearSearch} data-tooltip={m.clearSearch}>
+      <Icon name="X" size={16} />
+    </button>
+    <button type="submit" class="btn btn-primary h-9 sm:h-10 px-4">
+      {m.searchButton}
+    </button>
+  </div>
+</form>

@@ -1,0 +1,84 @@
+---
+import Icon from './Icon.astro';
+import type { LogoItem } from '../server/types';
+import { svgUrl } from '../server/assets';
+import { localePath, type Locale } from '../i18n/config';
+import { localizeLogo } from '../i18n/dictionaries';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  logo: LogoItem;
+  locale?: Locale;
+  /** 首屏前几张卡片不懒加载，改善 LCP */
+  eager?: boolean;
+}
+
+const { logo, locale = 'zh-CN', eager = false } = Astro.props;
+const loc = localizeLogo(logo, locale);
+const detailHref = localePath(`/logo/${logo.slug}`, locale);
+const t = useTranslations(locale);
+const altSuffix = t.vectorLogoSuffix;
+const copySvgTitle = t.card.copySvg;
+const downloadSvgTitle = t.card.downloadSvg;
+const metaLine = loc.secondaryName && loc.secondaryName.toLowerCase() !== loc.displayName.toLowerCase() ? loc.secondaryName : loc.localizedCategoryName;
+const dots = Array.from(new Set([logo.brandColor, ...(logo.palette || [])].map((c) => c.toUpperCase()))).slice(0, 4);
+const hasDark = Boolean(logo.darkSvgFile);
+const imgClass = 'logo-art absolute inset-0 m-auto w-[58%] h-[50%] object-contain select-none pointer-events-none';
+---
+
+<article class="logo-card group relative" data-id={logo.id} data-slug={logo.slug}>
+  <a href={detailHref} class="logo-card-link block overflow-hidden rounded-xl border border-border bg-surface">
+    <div class="logo-stage stage relative aspect-[4/3]">
+      <img
+        src={svgUrl(logo.svgFile)}
+        alt={`${loc.displayName} ${altSuffix}`}
+        class={`${imgClass} art-light ${hasDark ? 'has-dark' : ''}`}
+        loading={eager ? 'eager' : 'lazy'}
+        width="160"
+        height="120"
+      />
+      {hasDark && (
+        <img
+          src={svgUrl(logo.darkSvgFile!)}
+          alt=""
+          aria-hidden="true"
+          class={`${imgClass} art-dark`}
+          loading="lazy"
+          width="160"
+          height="120"
+        />
+      )}
+    </div>
+
+    <div class="flex items-center gap-2 px-3 py-2.5 min-w-0">
+      <div class="min-w-0 flex-1">
+        <h3 class="text-[13px] leading-5 font-medium text-text-primary truncate">{loc.displayName}</h3>
+        <p class="text-[11px] leading-4 text-text-muted truncate">{metaLine}</p>
+      </div>
+      <span class="flex -space-x-1 shrink-0" aria-hidden="true">
+        {dots.map((color) => <span class="swatch-dot" style={`background-color: ${color}`}></span>)}
+      </span>
+    </div>
+  </a>
+
+  <div class="card-actions absolute top-2 right-2 flex items-center gap-1">
+    <button
+      type="button"
+      class="copy-svg-action stage-action w-8 h-8 inline-flex items-center justify-center rounded-full cursor-pointer"
+      data-slug={logo.slug}
+      data-tooltip={copySvgTitle}
+      aria-label={`${copySvgTitle} · ${loc.displayName}`}
+    >
+      <Icon name="Copy" size={14} />
+    </button>
+    <a
+      href={svgUrl(logo.svgFile)}
+      download={`${loc.displayName}.svg`}
+      class="stage-action w-8 h-8 inline-flex items-center justify-center rounded-full"
+      data-tooltip={downloadSvgTitle}
+      aria-label={`${downloadSvgTitle} · ${loc.displayName}`}
+    >
+      <Icon name="Download" size={14} />
+    </a>
+  </div>
+</article>

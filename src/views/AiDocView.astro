@@ -1,0 +1,73 @@
+---
+import Layout from '../layouts/Layout.astro';
+import AiDocPage from '../components/AiDocPage.astro';
+import { buildAiDoc, type AiDocSlug } from '../data/ai/docs';
+import { getSiteUrl } from '../server/site';
+import { localePath, type Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+import { websiteId } from '../server/seo';
+
+interface Props {
+  slug: AiDocSlug;
+  locale: Locale;
+}
+
+const { slug, locale } = Astro.props;
+const siteUrl = getSiteUrl();
+const doc = buildAiDoc(slug, siteUrl, locale);
+const t = useTranslations(locale);
+const barePath = `/ai/${slug}`;
+const pageUrl = `${siteUrl}${localePath(barePath, locale)}`;
+const homeUrl = `${siteUrl}${localePath('/', locale)}`;
+
+const breadcrumbSchema = {
+  "@type": "BreadcrumbList",
+  "@id": `${pageUrl}#breadcrumb`,
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": t.breadcrumbHome,
+      "item": homeUrl
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": doc.title,
+      "item": pageUrl
+    }
+  ]
+};
+
+const techArticleSchema = {
+  "@type": "TechArticle",
+  "@id": `${pageUrl}#article`,
+  "url": pageUrl,
+  "headline": `${doc.title} - LogoHub`,
+  "name": doc.title,
+  "description": doc.meta.description,
+  "inLanguage": locale,
+  "author": {
+    "@id": `${siteUrl}/#organization`
+  },
+  "publisher": {
+    "@id": `${siteUrl}/#organization`
+  },
+  "isPartOf": {
+    "@id": websiteId(siteUrl, locale)
+  },
+  "mainEntityOfPage": pageUrl
+};
+---
+
+<Layout
+  locale={locale}
+  barePath={barePath}
+  title={doc.meta.title}
+  description={doc.meta.description}
+  keywords={doc.meta.keywords}
+  canonical={pageUrl}
+  jsonLd={[breadcrumbSchema, techArticleSchema]}
+>
+  <AiDocPage doc={doc} docSlug={slug} locale={locale} />
+</Layout>

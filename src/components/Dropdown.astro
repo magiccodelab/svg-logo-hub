@@ -1,0 +1,51 @@
+---
+// 全站下拉菜单：触发按钮 + 浮层菜单，行为由 src/client/ui-controls.ts 统一接管
+// （点击外部 / Esc / Tab 收起，方向键、Home / End、首字母定位，空间不足自动翻转）。
+// 菜单项直接放 a 或 button，并使用 .menu-item；当前项用 aria-current="true" 或 aria-checked="true" 标记。
+interface Props {
+  id: string;
+  /** 触发按钮与菜单的无障碍名称 */
+  label: string;
+  /** 菜单相对触发器的水平对齐 */
+  align?: 'start' | 'end' | 'center';
+  /** 首选弹出方向，空间不足时自动翻转 */
+  side?: 'bottom' | 'top';
+  triggerClass?: string;
+  menuClass?: string;
+  class?: string;
+  /** 为 true 时触发器只显示图标，label 作为 aria-label */
+  isIconOnly?: boolean;
+  triggerAttrs?: Record<string, string | undefined>;
+}
+
+const {
+  id,
+  label,
+  align = 'end',
+  side = 'bottom',
+  triggerClass = 'btn btn-secondary btn-sm',
+  menuClass = 'w-52',
+  class: className = '',
+  isIconOnly = false,
+  triggerAttrs = {},
+} = Astro.props;
+---
+
+<div class={`dropdown ${className}`} data-dropdown data-align={align} data-side={side}>
+  <button
+    type="button"
+    id={`${id}-btn`}
+    class={triggerClass}
+    aria-haspopup="menu"
+    aria-expanded="false"
+    aria-controls={`${id}-menu`}
+    aria-label={isIconOnly ? label : undefined}
+    data-dropdown-trigger
+    {...triggerAttrs}
+  >
+    <slot name="trigger" />
+  </button>
+  <div id={`${id}-menu`} class={`dropdown-menu popover p-1.5 ${menuClass}`} role="menu" aria-label={label} data-dropdown-menu hidden>
+    <slot />
+  </div>
+</div>

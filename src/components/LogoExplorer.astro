@@ -1,0 +1,130 @@
+---
+import Icon from './Icon.astro';
+import ZisudaToolsSection from './ZisudaToolsSection.astro';
+import ExplorerSearchForm from './ExplorerSearchForm.astro';
+import ExplorerResults from './ExplorerResults.astro';
+import ExplorerScript from './ExplorerScript.astro';
+import PopularQueries from './PopularQueries.astro';
+import type { Category, LogoItem } from '../server/types';
+import type { SortOption, SortOrder } from '../server/db';
+import type { ListingUrlOverrides } from '../server/page-loaders';
+import { localePath, type Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+import { explorerHeroCopy } from '../i18n/explorer-copy';
+import { getExplorerEcosystemSection } from '../data/zisuda-ecosystem';
+
+interface Props {
+  logos: LogoItem[];
+  categories: Category[];
+  activeCategory: string;
+  activeCategoryName: string;
+  total: number;
+  totalAll: number;
+  page: number;
+  totalPages: number;
+  q: string;
+  sort: SortOption;
+  order: SortOrder;
+  buildUrl: (overrides: ListingUrlOverrides) => string;
+  locale?: Locale;
+}
+
+const {
+  logos,
+  categories,
+  activeCategory,
+  activeCategoryName,
+  total,
+  totalAll,
+  page,
+  totalPages,
+  q,
+  sort,
+  order,
+  buildUrl,
+  locale = 'zh-CN',
+} = Astro.props;
+
+const t = useTranslations(locale);
+const m = t.explorer;
+const isAllCategory = activeCategory === 'all';
+const hero = explorerHeroCopy(locale, { q, activeCategory, activeCategoryName, total, totalAll });
+const searchPlaceholder = isAllCategory ? m.searchPlaceholderAll : m.searchPlaceholderCategory(activeCategoryName);
+const searchFormAction = localePath(isAllCategory ? '/' : `/category/${activeCategory}`, locale);
+
+const featureCards = [
+  { icon: 'Palette', title: m.featurePaletteTitle, desc: m.featurePaletteDesc },
+  { icon: 'Package', title: m.featureStudioTitle, desc: m.featureStudioDesc },
+  { icon: 'Scale', title: m.featureLegalTitle, desc: m.featureLegalDesc },
+];
+const ecosystemSection = getExplorerEcosystemSection(locale, activeCategory, activeCategoryName);
+---
+
+<div
+  class="space-y-8 sm:space-y-10"
+  id="explorer-root"
+  data-copied-toast={t.copiedSvgToast}
+  data-copy-failed-toast={t.copyFailedToast}
+>
+  <!-- 首屏：标题、简介与搜索 -->
+  <section class="relative pt-1 sm:pt-3">
+    <div class="max-w-3xl space-y-5 min-w-0">
+      <p class="chip chip-outline">
+        <span class="w-1.5 h-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+        <span id="hero-badge" class="tabular-nums">{hero.badge}</span>
+      </p>
+
+      <div class="space-y-3">
+        <h1 id="hero-title" class="text-[30px] leading-[1.12] sm:text-display font-semibold text-text-primary tracking-tight text-balance">
+          {hero.title}
+        </h1>
+        <p id="hero-desc" class="text-body-sm sm:text-body text-text-secondary leading-relaxed max-w-prose">
+          {hero.desc}
+        </p>
+      </div>
+
+      <ExplorerSearchForm
+        locale={locale}
+        action={searchFormAction}
+        q={q}
+        placeholder={searchPlaceholder}
+        sort={sort}
+        order={order}
+      />
+
+      <PopularQueries locale={locale} buildUrl={buildUrl} />
+    </div>
+  </section>
+
+  <ExplorerResults
+    locale={locale}
+    logos={logos}
+    categories={categories}
+    activeCategory={activeCategory}
+    activeCategoryName={activeCategoryName}
+    total={total}
+    page={page}
+    totalPages={totalPages}
+    q={q}
+    sort={sort}
+    order={order}
+    buildUrl={buildUrl}
+    resetHref={searchFormAction}
+  />
+
+  <ZisudaToolsSection section={ecosystemSection} />
+
+  <!-- 特性说明 -->
+  <section class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+    {featureCards.map((card) => (
+      <div class="card p-5 space-y-2">
+        <div class="w-9 h-9 rounded-full bg-accent/10 text-accent flex items-center justify-center">
+          <Icon name={card.icon} size={17} />
+        </div>
+        <h2 class="text-body-sm font-semibold text-text-primary pt-1">{card.title}</h2>
+        <p class="text-caption text-text-secondary leading-relaxed">{card.desc}</p>
+      </div>
+    ))}
+  </section>
+</div>
+<ExplorerScript />

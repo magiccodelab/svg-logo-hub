@@ -1,0 +1,15 @@
+---
+import CopyrightView from '../../views/CopyrightView.astro';
+import NotFoundView from '../../views/NotFoundView.astro';
+import { DEFAULT_LOCALE, resolveRouteLocale } from '../../i18n/config';
+
+// 语言只由 URL 前缀决定：别名与大小写 301 到规范地址，非法前缀渲染 404 页面
+const locRes = resolveRouteLocale(Astro.params.locale, Astro.url);
+if (locRes.kind === 'redirect') {
+  return Astro.redirect(locRes.location, locRes.status);
+}
+const locale = locRes.kind === 'ok' ? locRes.locale : DEFAULT_LOCALE;
+if (locRes.kind === 'not_found') Astro.response.status = 404;
+---
+
+{locRes.kind === 'ok' ? <CopyrightView locale={locale} /> : <NotFoundView locale={locale} />}

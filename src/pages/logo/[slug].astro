@@ -1,0 +1,13 @@
+---
+import LogoDetailView from '../../views/LogoDetailView.astro';
+import { getLogoBySlug } from '../../server/db';
+import NotFoundView from '../../views/NotFoundView.astro';
+import { DEFAULT_LOCALE } from '../../i18n/config';
+
+const locale = DEFAULT_LOCALE;
+const { slug } = Astro.params;
+const logo = slug ? getLogoBySlug(slug, locale) : undefined;
+if (!logo) Astro.response.status = 404;
+---
+
+{logo ? <LogoDetailView logo={logo} locale={locale} /> : <NotFoundView locale={locale} />}

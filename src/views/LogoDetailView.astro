@@ -1,0 +1,686 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import ZisudaDetailCard from '../components/ZisudaDetailCard.astro';
+import Select from '../components/Select.astro';
+import { renderLogoCardsHtml } from '../server/html-fast';
+import { getSafeBrandColors } from '../server/colors';
+import { getUpstreamSourceRepo } from '../data/sources';
+import { buildLogoUrls, svgUrl } from '../server/assets';
+import { getRelatedLogos } from '../server/db';
+import { buildLogoDetailSchemas } from '../server/seo';
+import { getSiteUrl } from '../server/site';
+import { sanitizeFileName } from '../client/export-kit';
+import { extractSvgMeta, formatSvgForCodeDisplay } from '../server/svg-meta';
+import type { LogoItem } from '../server/types';
+import { localePath, type Locale } from '../i18n/config';
+import { localizeLogo } from '../i18n/dictionaries';
+import { useTranslations } from '../i18n/messages';
+import { getDetailEcosystemSection } from '../data/zisuda-ecosystem';
+
+interface Props {
+  logo: LogoItem;
+  locale: Locale;
+}
+
+const { logo, locale } = Astro.props;
+const loc = localizeLogo(logo, locale);
+const t = useTranslations(locale);
+
+const relatedLogos = getRelatedLogos(logo.slug, 6, locale);
+const normalizedSvgPath = (logo.svgFile || '').replace(/\\/g, '/');
+const upstreamRepo = normalizedSvgPath.startsWith('library/')
+  ? getUpstreamSourceRepo(normalizedSvgPath.split('/')[1] || '')
+  : undefined;
+
+const siteUrl = getSiteUrl();
+const barePath = `/logo/${logo.slug}`;
+const pageUrl = `${siteUrl}${localePath(barePath, locale)}`;
+const logoUrls = buildLogoUrls(logo);
+const svgDownloadUrl = logoUrls.svg;
+const brandColors = getSafeBrandColors(logo.brandColor);
+const svgMeta = logo.svgMeta ?? extractSvgMeta(logo.svgContent, logo.brandColor);
+
+const brandColorHex = logo.brandColor.toUpperCase();
+const pageTitle = t.detail.title({
+  name: loc.displayName,
+  secondary: loc.secondaryName,
+  aliases: loc.localizedAliases,
+  tags: loc.localizedTags,
+  categoryKey: logo.category,
+  color: brandColorHex,
+});
+const pageDescription = t.detail.description({
+  name: loc.displayName,
+  secondary: loc.secondaryName,
+  aliases: loc.localizedAliases,
+  tags: loc.localizedTags,
+  category: loc.localizedCategoryName,
+  size: svgMeta.formattedSize,
+  viewBox: svgMeta.viewBox,
+  color: brandColorHex,
+  rgb: svgMeta.rgbString,
+});
+const pageKeywords = t.detail.keywords({
+  name: loc.displayName,
+  secondary: loc.secondaryName,
+  aliases: loc.localizedAliases,
+  tags: loc.localizedTags,
+  category: loc.localizedCategoryName,
+  color: brandColorHex,
+});
+
+const jsonLd = buildLogoDetailSchemas({
+  logo,
+  locale,
+  siteUrl,
+  pageTitle,
+  pageDescription,
+  svgMeta,
+});
+
+const ui = t.detail.ui(svgMeta);
+const primaryCodeView = formatSvgForCodeDisplay(logo.svgContent, ui.codeOmittedNotice);
+const darkCodeView = logo.darkSvgContent
+  ? formatSvgForCodeDisplay(logo.darkSvgContent, ui.codeOmittedNotice)
+  : null;
+
+// 导出文件名以当前语言的品牌名为准：支付宝 / 支付寶 / Alipay
+const bundleBaseName = sanitizeFileName(loc.displayName, logo.slug);
+const studioLabels = JSON.stringify({
+  ...ui.labels,
+  resetToast: ui.resetToast,
+  colorCopiedPrefix: ui.colorCopiedPrefix,
+  colorCopiedSuffix: ui.colorCopiedSuffix,
+  svgCopied: t.copiedSvgToast,
+  copyFailed: t.copyFailedToast,
+});
+const paletteAccents = (logo.palette || []).filter((c) => c.toLowerCase() !== logo.brandColor.toLowerCase()).slice(0, 3);
+const exportSizes = [64, 128, 256, 512, 1024, 2048];
+const hasDarkVariant = Boolean(logo.darkSvgContent && logo.darkSvgFile);
+const ecosystemData = getDetailEcosystemSection(locale, logo.slug, logo.category, loc.displayName);
+---
+
+<Layout
+  locale={locale}
+  barePath={barePath}
+  title={pageTitle}
+  description={pageDescription}
+  keywords={pageKeywords}
+  canonical={pageUrl}
+  ogImage={logoUrls.jpg}
+  ogImageType="image/jpeg"
+  ogImageWidth={1024}
+  ogImageHeight={1024}
+  twitterCard="summary"
+  jsonLd={jsonLd}
+  dockAction={{ href: '#download', label: ui.dockDownload, icon: 'Download' }}
+>
+  <div
+    class="space-y-14 sm:space-y-16"
+    id="logo-detail-root"
+    data-name={loc.displayName}
+    data-slug={logo.slug}
+    data-svg-url={svgDownloadUrl}
+    data-dark-svg-url={hasDarkVariant ? svgUrl(logo.darkSvgFile!) : undefined}
+    data-wordmark-url={logo.wordmarkFile ? svgUrl(logo.wordmarkFile) : undefined}
+    data-labels={studioLabels}
+  >
+    <div class="space-y-5 sm:space-y-6">
+      <!-- 面包屑 -->
+      <nav aria-label={ui.breadcrumbAria} class="flex items-center justify-between gap-3">
+        <ol class="flex items-center gap-1.5 text-caption text-text-muted min-w-0">
+          <li class="shrink-0"><a href={localePath('/', locale)} class="hover:text-text-primary">{t.breadcrumbHome}</a></li>
+          <li aria-hidden="true" class="shrink-0"><Icon name="ChevronRight" size={12} /></li>
+          <li class="truncate"><a href={localePath(`/category/${logo.category}`, locale)} class="hover:text-text-primary">{loc.localizedCategoryName}</a></li>
+          <li aria-hidden="true" class="shrink-0"><Icon name="ChevronRight" size={12} /></li>
+          <li class="text-text-secondary truncate" aria-current="page">{loc.displayName}</li>
+        </ol>
+        <a href={localePath('/', locale)} class="btn btn-ghost btn-sm shrink-0 -mr-2">
+          <Icon name="ArrowLeft" size={14} />
+          <span class="hidden sm:inline">{t.backToSearch}</span>
+        </a>
+      </nav>
+
+      <!--
+        桌面：左栏画布与色板粘性跟随，右栏依次是标题、下载、编辑导出与参数。
+        窄屏：两栏容器 display: contents，按 order 重排为
+        标题 → 画布 → 下载 → 编辑导出 → 色彩 → 参数 → 代码 → 建议 → 合规
+      -->
+      <div class="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-x-10 xl:gap-x-12 lg:gap-y-6 lg:items-start">
+        <!-- 标题 -->
+        <header class="order-1 lg:order-none lg:col-start-2 lg:row-start-1 space-y-4 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <a href={localePath(`/category/${logo.category}`, locale)} class="chip">{loc.localizedCategoryName}</a>
+            {loc.secondaryName && loc.secondaryName.toLowerCase() !== loc.displayName.toLowerCase() && <span class="chip chip-outline">{loc.secondaryName}</span>}
+            {loc.localizedAliases.slice(0, 3).map((alias) => (
+              <span class="chip chip-outline">{alias}</span>
+            ))}
+            {hasDarkVariant && <span class="chip chip-outline">{ui.variantDark}</span>}
+          </div>
+          <h1
+            class="brand-title-safe text-[30px] leading-[1.15] sm:text-[38px] font-semibold tracking-tight break-words"
+            style={`--brand-color: ${logo.brandColor}; --brand-light: ${brandColors.light}; --brand-dark: ${brandColors.dark};`}
+          >
+            {loc.displayName}
+          </h1>
+          <p class="text-body-sm sm:text-body text-text-secondary leading-relaxed max-w-prose">
+            {loc.localizedDescription}
+          </p>
+          {loc.localizedTags && loc.localizedTags.length > 0 && (
+            <ul class="flex flex-wrap gap-1.5" aria-label={ui.tagsTitle}>
+              {loc.localizedTags.slice(0, 12).map((tag) => (
+                <li>
+                  <a href={localePath(`/?q=${encodeURIComponent(tag)}`, locale)} rel="nofollow" class="chip chip-outline hover:text-text-primary hover:border-border-strong">#{tag}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </header>
+
+        <!-- 左栏：画布 + 色板 -->
+        <div
+          id="detail-sticky-column"
+          class="contents lg:flex lg:flex-col lg:gap-5 lg:col-start-1 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-20 lg:self-start min-w-0"
+        >
+          <section
+            id="artboard-player"
+            class="order-2 lg:order-none rounded-3xl border border-border bg-surface overflow-hidden"
+            aria-label={ui.canvasTitle}
+          >
+            <div
+              class="relative w-full aspect-square sm:aspect-[4/3] select-none"
+              id="artboard-container"
+              data-canvas-theme="light"
+            >
+              <div id="preview-stage" class="stage absolute inset-0" data-backdrop="checker"></div>
+
+              <div
+                id="artboard-stage"
+                tabindex="0"
+                role="application"
+                aria-label={ui.canvasAria}
+                class="absolute inset-0 overflow-hidden cursor-grab data-[dragging]:cursor-grabbing focus-visible:outline-offset-[-4px] focus-visible:rounded-3xl"
+                style="touch-action: pan-y;"
+              >
+                <div
+                  id="artboard-viewport"
+                  class="absolute inset-0 flex items-center justify-center p-8 sm:p-10 pointer-events-none"
+                >
+                  <img
+                    id="preview-img"
+                    src={svgDownloadUrl}
+                    alt={`${loc.displayName} Logo`}
+                    width={svgMeta.previewWidth}
+                    height={svgMeta.previewHeight}
+                    data-base-width={svgMeta.previewWidth}
+                    data-base-height={svgMeta.previewHeight}
+                    fetchpriority="high"
+                    draggable="false"
+                    style={`width: ${svgMeta.previewWidth}px; height: ${svgMeta.previewHeight}px; aspect-ratio: ${svgMeta.vbWidth} / ${svgMeta.vbHeight};`}
+                    class="max-w-none max-h-none object-contain select-none pointer-events-none block m-auto shrink-0"
+                  />
+                </div>
+              </div>
+
+              <!-- 画布底色 -->
+              <div
+                class="artboard-overlay-panel absolute left-3 top-3 z-10 flex items-center gap-0.5 p-1"
+                role="radiogroup"
+                aria-label={ui.canvasBgLabel}
+              >
+                {[
+                  { key: 'grid', label: ui.bgGrid, swatch: 'bg-transparency-grid ring-1 ring-inset ring-black/15' },
+                  { key: 'light', label: ui.bgLight, swatch: 'bg-white ring-1 ring-inset ring-black/15' },
+                  { key: 'dark', label: ui.bgDark, swatch: 'bg-stage-ink ring-1 ring-inset ring-white/25' },
+                ].map((opt, i) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    id={`bg-btn-${opt.key}`}
+                    data-canvas-bg={opt.key}
+                    aria-checked={i === 0 ? 'true' : 'false'}
+                    tabindex={i === 0 ? 0 : -1}
+                    class="artboard-overlay-btn h-9 sm:h-7 min-w-9 sm:min-w-0 px-2 sm:px-2.5 inline-flex items-center justify-center gap-1.5 text-[12px] font-medium"
+                    data-tooltip={opt.label}
+                  >
+                    <span class={`w-3.5 h-3.5 rounded-full shrink-0 ${opt.swatch}`} aria-hidden="true"></span>
+                    <span class="hidden sm:inline">{opt.label}</span>
+                    <span class="sr-only sm:hidden">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <span
+                id="studio-edited-badge"
+                class="absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-accent text-white text-[12px] font-medium"
+                hidden
+              >
+                <Icon name="PenLine" size={12} />
+                <span>{ui.studioEdited}</span>
+              </span>
+
+              <!-- 缩放工具条 -->
+              <div
+                id="artboard-toolbar"
+                class="artboard-overlay-panel absolute right-3 bottom-3 z-10 flex items-center gap-0.5 p-1"
+                role="toolbar"
+                aria-label={ui.canvasTitle}
+              >
+                <button type="button" id="zoom-out-btn" class="artboard-overlay-btn w-9 h-9 sm:w-8 sm:h-8 inline-flex items-center justify-center" data-tooltip={ui.zoomOutLabel} data-tooltip-kbd="−" aria-label={ui.zoomOutLabel} aria-keyshortcuts="-">
+                  <Icon name="Minus" size={15} />
+                </button>
+                <button
+                  type="button"
+                  id="zoom-level-label"
+                  class="artboard-overlay-btn artboard-overlay-text h-9 sm:h-8 min-w-[52px] px-1.5 font-mono text-[12px] tabular-nums"
+                  data-tooltip={ui.actualSizeLabel}
+                  data-tooltip-kbd="0"
+                  aria-label={ui.actualSizeLabel}
+                  aria-keyshortcuts="0"
+                >100%</button>
+                <button type="button" id="zoom-in-btn" class="artboard-overlay-btn w-9 h-9 sm:w-8 sm:h-8 inline-flex items-center justify-center" data-tooltip={ui.zoomInLabel} data-tooltip-kbd="+" aria-label={ui.zoomInLabel} aria-keyshortcuts="+">
+                  <Icon name="Plus" size={15} />
+                </button>
+                <span class="artboard-overlay-divider w-px h-4 mx-0.5" aria-hidden="true"></span>
+                <button type="button" id="fit-view-btn" class="artboard-overlay-btn w-9 h-9 sm:w-8 sm:h-8 inline-flex items-center justify-center" data-tooltip={ui.fitLabel} data-tooltip-kbd="F" aria-label={ui.fitLabel} aria-keyshortcuts="F">
+                  <Icon name="Scan" size={15} />
+                </button>
+                <button
+                  type="button"
+                  id="fullscreen-btn"
+                  class="artboard-overlay-btn w-9 h-9 sm:w-8 sm:h-8 inline-flex items-center justify-center"
+                  data-tooltip={ui.fullscreenLabel}
+                  aria-label={ui.fullscreenLabel}
+                  aria-pressed="false"
+                  data-enter-label={ui.fullscreenLabel}
+                  data-exit-label={ui.exitFullscreenLabel}
+                  hidden
+                >
+                  <span data-icon="enter"><Icon name="Expand" size={15} /></span>
+                  <span data-icon="exit" hidden><Icon name="Shrink" size={15} /></span>
+                </button>
+              </div>
+
+              <div class="artboard-overlay-hint absolute left-3 bottom-3 z-10 pointer-events-none text-[11px] h-7 px-2.5 items-center rounded-full hidden md:inline-flex">
+                {ui.bottomHint}
+              </div>
+            </div>
+
+            {hasDarkVariant && (
+              <div class="flex items-center justify-between gap-3 flex-wrap px-4 py-3 border-t border-border-soft text-caption">
+                <span class="text-text-secondary">{ui.darkVariantNotice}</span>
+                <div class="segmented" role="group" aria-label={ui.variantLabel}>
+                  <button type="button" id="variant-btn-default" class="segmented-item" data-variant="default" aria-pressed="true">{ui.variantDefault}</button>
+                  <button type="button" id="variant-btn-dark" class="segmented-item" data-variant="dark" aria-pressed="false">{ui.variantDark}</button>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <!-- 色彩 -->
+          <section class="order-5 lg:order-none card card-pad space-y-4" aria-labelledby="palette-title">
+            <div class="flex items-center justify-between gap-3">
+              <h2 id="palette-title" class="card-title">{ui.paletteTitle}</h2>
+              <span class="card-hint">{ui.paletteClickHint}</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[logo.brandColor, ...paletteAccents].map((col, idx) => (
+                <button
+                  type="button"
+                  class="copy-color-btn group text-left rounded-lg border border-border-soft overflow-hidden hover:border-border-strong cursor-pointer active:scale-[0.98]"
+                  data-color={col}
+                  aria-label={`${idx === 0 ? ui.primaryColorLabel : `${ui.accentColorPrefix} ${idx}`} ${col.toUpperCase()}`}
+                >
+                  <span class="block h-14" style={`background-color: ${col}`}></span>
+                  <span class="flex items-center justify-between gap-2 px-2.5 py-2 bg-surface-2/60">
+                    <span class="min-w-0">
+                      <span class="block text-[11px] text-text-muted truncate">{idx === 0 ? ui.primaryColorLabel : `${ui.accentColorPrefix} ${idx}`}</span>
+                      <span class="block font-mono text-caption font-medium text-text-primary">{col.toUpperCase()}</span>
+                    </span>
+                    <Icon name="Copy" size={13} class="text-text-muted group-hover:text-text-primary shrink-0" />
+                  </span>
+                </button>
+              ))}
+              {paletteAccents.length === 0 && (
+                <div class="col-span-1 sm:col-span-3 rounded-lg bg-surface-2/60 border border-border-soft p-3 flex flex-col justify-center text-caption text-text-secondary">
+                  <span class="font-medium text-text-primary mb-0.5">{ui.monochromeTitle}</span>
+                  <span>{ui.monochromeDesc}</span>
+                </div>
+              )}
+            </div>
+          </section>
+
+        </div>
+
+        <!-- 右栏：下载 → 编辑导出 → 参数 → 代码 → 建议 → 合规 -->
+        <div class="contents lg:flex lg:flex-col lg:gap-5 lg:col-start-2 lg:row-start-2 min-w-0">
+          <!-- 下载 -->
+          <section id="download" class="order-3 lg:order-none card card-pad space-y-4 scroll-mt-24" aria-labelledby="download-title">
+            <h2 id="download-title" class="sr-only">{ui.downloadTitle}</h2>
+            <div class="flex flex-wrap gap-2">
+              <a href={svgDownloadUrl} download={`${bundleBaseName}.svg`} data-track-download="svg" class="btn btn-primary btn-lg basis-full sm:basis-auto sm:flex-1">
+                <Icon name="Download" size={18} />
+                <span>{ui.downloadSvgBtn}</span>
+              </a>
+              <a href={logoUrls.png} download={`${bundleBaseName}-1024.png`} data-track-download="png" class="btn btn-secondary btn-lg px-4 flex-1 sm:flex-none">
+                <Icon name="Image" size={16} class="text-text-muted" />
+                <span>PNG</span>
+              </a>
+              <button type="button" id="copy-svg-btn" class="btn btn-secondary btn-lg px-4 flex-1 sm:flex-none">
+                <Icon name="Copy" size={16} class="text-text-muted" />
+                <span>{t.copyAction}</span>
+              </button>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <a href="#export" class="btn btn-ghost btn-sm bg-accent/[0.08] text-accent hover:bg-accent/[0.14] hover:text-accent">
+                <Icon name="Package" size={14} />
+                <span>{ui.studioZip}</span>
+              </a>
+              {logo.wordmarkFile && (
+                <a href={svgUrl(logo.wordmarkFile)} download={`${bundleBaseName}-${ui.labels.wordmarkSuffix}.svg`} class="btn btn-ghost btn-sm">
+                  <Icon name="Type" size={14} />
+                  <span>{ui.downloadWordmarkBtn}</span>
+                </a>
+              )}
+            </div>
+
+            <dl class="pt-4 border-t border-border-soft grid grid-cols-2 gap-x-4 gap-y-3 text-caption">
+              <div class="space-y-0.5">
+                <dt class="text-text-muted">{ui.specFormatLabel}</dt>
+                <dd class="text-text-primary">SVG · {svgMeta.aspectRatioLabel}</dd>
+              </div>
+              <div class="space-y-0.5">
+                <dt class="text-text-muted">{ui.specResLabel}</dt>
+                <dd class="text-text-primary">1024 × 1024 px</dd>
+              </div>
+              <div class="space-y-0.5 min-w-0">
+                <dt class="text-text-muted">{ui.specViewBoxLabel}</dt>
+                <dd class="font-mono text-text-primary truncate">{svgMeta.viewBox}</dd>
+              </div>
+              <div class="space-y-0.5">
+                <dt class="text-text-muted">{ui.specSizeLabel}</dt>
+                <dd class="text-text-primary">{svgMeta.formattedSize} · {svgMeta.pathCount} {ui.specNodesUnit}</dd>
+              </div>
+              {logo.sourceUrl && (
+                <div class="col-span-2 space-y-0.5 min-w-0">
+                  <dt class="text-text-muted">{ui.specSourceLabel}</dt>
+                  <dd class="truncate">
+                    <a href={logo.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" class="text-accent hover:text-accent-hover">{logo.sourceUrl}</a>
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            {ecosystemData && ecosystemData.items.length > 0 && (
+              <div
+                id="post-download-next"
+                hidden
+                class="pt-4 border-t border-border-soft space-y-2.5"
+                role="region"
+                aria-label={ecosystemData.eyebrow}
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-caption font-medium text-text-primary flex items-center gap-1.5 min-w-0">
+                    <Icon name="Sparkles" size={13} class="text-accent shrink-0" />
+                    <span class="truncate">{ecosystemData.postDownloadHeading}</span>
+                  </p>
+                  <button
+                    type="button"
+                    id="post-download-close"
+                    aria-label="关闭推荐提示"
+                    class="w-6 h-6 rounded-full inline-flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-surface-2 shrink-0"
+                  >
+                    <Icon name="X" size={13} />
+                  </button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  {ecosystemData.items.map((item) => (
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener nofollow"
+                      data-post-download-link={item.id}
+                      class="btn btn-secondary btn-sm text-caption hover:border-border-strong"
+                    >
+                      <Icon name={item.icon} size={13} class="text-accent shrink-0" />
+                      <span>{item.name}</span>
+                      <Icon name="ArrowUpRight" size={12} class="text-text-muted shrink-0" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <!-- 编辑与导出 -->
+          <section id="export" class="order-4 lg:order-none card card-pad space-y-6 scroll-mt-24" aria-labelledby="studio-title">
+            <div class="flex items-start justify-between gap-3">
+              <div class="space-y-1">
+                <h2 id="studio-title" class="card-title flex items-center gap-2">
+                  <Icon name="SlidersHorizontal" size={16} class="text-accent" />
+                  <span>{ui.studioTitle}</span>
+                </h2>
+                <p class="card-hint">{ui.studioDesc}</p>
+              </div>
+              <button type="button" id="studio-reset" class="btn btn-ghost btn-sm shrink-0 -mr-1.5">
+                <Icon name="RotateCcw" size={14} />
+                <span>{ui.studioReset}</span>
+              </button>
+            </div>
+
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="text-caption font-medium text-text-secondary">{ui.studioColors}</h3>
+                <label class="inline-flex items-center gap-2 text-caption text-text-secondary cursor-pointer select-none">
+                  <input type="checkbox" id="studio-mono" class="w-4 h-4 rounded accent-[var(--accent)]" />
+                  <span>{ui.studioMono}</span>
+                  <input type="color" id="studio-mono-color" value="#000000" class="swatch-input w-7 h-7" aria-label={ui.studioMono} data-tooltip={ui.studioMono} disabled />
+                </label>
+              </div>
+              <div id="studio-colors" class="flex flex-wrap gap-2 min-h-10" aria-live="polite"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div class="space-y-3 sm:col-span-2">
+                <h3 class="text-caption font-medium text-text-secondary">{ui.studioBackground}</h3>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <div class="segmented" role="group" aria-label={ui.studioBackground}>
+                    <button type="button" class="segmented-item" data-studio-bg="transparent" aria-pressed="true">
+                      <span class="w-3 h-3 rounded-full bg-transparency-grid ring-1 ring-black/10" aria-hidden="true"></span>
+                      {ui.bgTransparent}
+                    </button>
+                    <button type="button" class="segmented-item" data-studio-bg="white" aria-pressed="false">
+                      <span class="w-3 h-3 rounded-full bg-white ring-1 ring-black/10" aria-hidden="true"></span>
+                      {ui.bgWhite}
+                    </button>
+                    <button type="button" class="segmented-item" data-studio-bg="black" aria-pressed="false">
+                      <span class="w-3 h-3 rounded-full bg-black ring-1 ring-white/20" aria-hidden="true"></span>
+                      {ui.bgBlack}
+                    </button>
+                    <button type="button" class="segmented-item" data-studio-bg="custom" aria-pressed="false">{ui.bgCustom}</button>
+                  </div>
+                  <input type="color" id="studio-bg-color" value="#3b82f6" class="swatch-input" aria-label={ui.bgCustom} data-tooltip={ui.bgCustom} />
+                </div>
+              </div>
+
+              <label class="space-y-2 block">
+                <span class="flex items-center justify-between text-caption">
+                  <span class="font-medium text-text-secondary">{ui.studioPadding}</span>
+                  <output id="studio-padding-value" class="tabular-nums text-text-muted">0%</output>
+                </span>
+                <input type="range" id="studio-padding" min="0" max="40" step="1" value="0" class="w-full" />
+              </label>
+
+              <label class="space-y-2 block" data-radius-row>
+                <span class="flex items-center justify-between text-caption">
+                  <span class="font-medium text-text-secondary">{ui.studioRadius}</span>
+                  <output id="studio-radius-value" class="tabular-nums text-text-muted">0%</output>
+                </span>
+                <input type="range" id="studio-radius" min="0" max="50" step="1" value="0" class="w-full" disabled />
+              </label>
+            </div>
+
+            <div class="pt-5 border-t border-border-soft space-y-4">
+              <div class="flex items-end gap-3 flex-wrap">
+                <div class="space-y-2">
+                  <span class="block text-caption font-medium text-text-secondary">{ui.studioFormat}</span>
+                  <div class="segmented" role="group" aria-label={ui.studioFormat}>
+                    {['svg', 'png', 'jpg', 'webp', 'ico'].map((fmt) => (
+                      <button type="button" class="segmented-item uppercase" data-studio-format={fmt} aria-pressed={fmt === 'png' ? 'true' : 'false'}>{fmt === 'webp' ? 'WebP' : fmt}</button>
+                    ))}
+                  </div>
+                </div>
+                <div class="space-y-2">
+                  <span id="studio-size-label" class="block text-caption font-medium text-text-secondary">{ui.studioSize}</span>
+                  <Select
+                    id="studio-size"
+                    label={ui.studioSize}
+                    labelledBy="studio-size-label"
+                    size="sm"
+                    class="w-32"
+                    options={exportSizes.map((size) => ({ value: size, label: `${size} px` }))}
+                    value={1024}
+                  />
+                </div>
+                <button type="button" id="studio-download" class="btn btn-secondary h-9">
+                  <Icon name="Download" size={15} />
+                  <span data-label>{ui.studioDownload}</span>
+                </button>
+              </div>
+
+              <button type="button" id="studio-zip" class="btn btn-primary btn-lg w-full">
+                <Icon name="Package" size={18} />
+                <span data-label>{ui.studioZip}</span>
+              </button>
+              <p class="text-caption text-text-muted flex items-center justify-between gap-3 flex-wrap">
+                <span>{ui.studioZipHint}</span>
+                <span class="font-mono text-text-secondary truncate max-w-full">{bundleBaseName}.zip</span>
+              </p>
+            </div>
+          </section>
+
+          <!-- 品牌视觉规范参数 -->
+          <section class="order-6 lg:order-none card card-pad space-y-4" aria-labelledby="spec-title">
+            <div class="space-y-1">
+              <h2 id="spec-title" class="card-title">{ui.specSectionTitle}</h2>
+              <p class="card-hint">{ui.specSectionSub}</p>
+            </div>
+            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-px rounded-lg overflow-hidden bg-[color:var(--border-soft)] border border-border-soft">
+              <div class="p-3.5 bg-surface space-y-1">
+                <dt class="text-caption text-text-muted">{ui.specEntityLabel}</dt>
+                <dd class="text-body-sm font-medium text-text-primary">
+                  {loc.displayName} {loc.secondaryName && loc.secondaryName.toLowerCase() !== loc.displayName.toLowerCase() ? `(${loc.secondaryName})` : ''}
+                </dd>
+              </div>
+              <div class="p-3.5 bg-surface space-y-1">
+                <dt class="text-caption text-text-muted">{ui.specCategoryLabel}</dt>
+                <dd>
+                  <a href={localePath(`/category/${logo.category}`, locale)} class="text-body-sm font-medium text-accent hover:text-accent-hover inline-flex items-center gap-1">
+                    <span>{loc.localizedCategoryName}</span>
+                    <Icon name="ArrowUpRight" size={13} />
+                  </a>
+                </dd>
+              </div>
+              <div class="p-3.5 bg-surface space-y-1">
+                <dt class="text-caption text-text-muted">{ui.specColorModelLabel}</dt>
+                <dd class="flex items-center gap-2 flex-wrap">
+                  <span class="w-4 h-4 rounded-full ring-1 ring-inset ring-black/10 shrink-0" style={`background-color: ${logo.brandColor};`}></span>
+                  <span class="font-mono text-body-sm font-medium text-text-primary">{logo.brandColor.toUpperCase()}</span>
+                  <span class="font-mono text-text-muted text-[11px]">{svgMeta.rgbString} · {svgMeta.hslString}</span>
+                </dd>
+              </div>
+              <div class="p-3.5 bg-surface space-y-1">
+                <dt class="text-caption text-text-muted">{ui.specContrastLabel}</dt>
+                <dd class="text-body-sm font-medium text-text-primary">{ui.specContrastVal}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <!-- 代码 -->
+          <section class="order-7 lg:order-none card card-pad space-y-3" aria-labelledby="code-title">
+            <div class="flex items-center justify-between">
+              <h2 id="code-title" class="card-title">{ui.codeCardTitle}</h2>
+              <button type="button" id="copy-code-inline-btn" class="btn btn-ghost btn-sm -mr-1.5">
+                <Icon name="Copy" size={14} />
+                <span>{ui.copyCodeBtn}</span>
+              </button>
+            </div>
+            <pre class="p-3.5 rounded-lg bg-surface-2/70 border border-border-soft text-[12px] font-mono text-text-secondary overflow-auto max-h-48 leading-relaxed whitespace-pre-wrap break-all"><code id="svg-raw-code" data-truncated={primaryCodeView.isTruncated ? 'true' : undefined} data-omitted-label={ui.codeOmittedNotice}>{primaryCodeView.displaySvg}</code></pre>
+            {hasDarkVariant && darkCodeView && (
+              <pre class="hidden" aria-hidden="true"><code id="svg-dark-code" data-truncated={darkCodeView.isTruncated ? 'true' : undefined}>{darkCodeView.displaySvg}</code></pre>
+            )}
+          </section>
+
+          <!-- 设计应用建议 -->
+          <section class="order-8 lg:order-none card card-pad space-y-3" aria-labelledby="guidelines-title">
+            <h2 id="guidelines-title" class="card-title">{ui.guidelinesTitle}</h2>
+            <ul class="space-y-2.5 text-caption text-text-secondary leading-relaxed">
+              {[ui.guideline1, ui.guideline2, ui.guideline3].map((item) => (
+                <li class="flex items-start gap-2">
+                  <Icon name="Check" size={14} class="text-success mt-0.5 shrink-0" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <!-- 配套工具与技能（仅中文版渲染，强相关按品牌/分类映射） -->
+          <ZisudaDetailCard data={ecosystemData} class="order-9 lg:order-none" />
+
+          <!-- 合规声明 -->
+          <aside class="order-10 lg:order-none rounded-xl border border-border-soft p-4 space-y-2">
+            <p class="flex items-center gap-1.5 text-caption font-medium text-text-primary">
+              <Icon name="ShieldCheck" size={14} class="text-accent" />
+              <span>{ui.legalCardTitle}</span>
+            </p>
+            <p class="text-caption text-text-secondary leading-relaxed">{ui.legalCardDesc}</p>
+            {upstreamRepo && (
+              <div class="pt-2 border-t border-border-soft flex items-center justify-between gap-2 flex-wrap text-caption text-text-muted">
+                <a
+                  href={localePath(`/licenses#source-${upstreamRepo.id}`, locale)}
+                  class="inline-flex items-center gap-1.5 text-text-secondary hover:text-accent transition-colors"
+                >
+                  <Icon name="GitBranch" size={13} class="text-accent shrink-0" />
+                  <span>{t.footerLicenses}: {upstreamRepo.repo} ({upstreamRepo.license})</span>
+                </a>
+                <a
+                  href={upstreamRepo.url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  class="inline-flex items-center gap-1 text-text-muted hover:text-text-primary transition-colors font-mono text-[11px]"
+                >
+                  <span>GitHub</span>
+                  <Icon name="ArrowUpRight" size={12} />
+                </a>
+              </div>
+            )}
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <!-- 同类推荐 -->
+    {relatedLogos.length > 0 && (
+      <section class="space-y-4" aria-labelledby="related-title">
+        <div class="flex items-end justify-between gap-3">
+          <h2 id="related-title" class="text-h3 font-semibold text-text-primary">{ui.relatedTitle}</h2>
+          <a href={localePath(`/category/${logo.category}`, locale)} class="btn btn-ghost btn-sm -mr-2">
+            <span>{ui.relatedMore}</span>
+            <Icon name="ArrowRight" size={14} />
+          </a>
+        </div>
+        <div
+          class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4"
+          set:html={renderLogoCardsHtml(relatedLogos, locale, 0)}
+        />
+      </section>
+    )}
+  </div>
+
+  <script>
+    import { initLogoDetail } from '../client/logo-studio';
+    initLogoDetail();
+  </script>
+</Layout>

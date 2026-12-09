@@ -1,0 +1,88 @@
+---
+import Icon from './Icon.astro';
+import { buildPaginationItems } from '../server/pagination';
+import type { Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  page: number;
+  totalPages: number;
+  buildPageUrl: (page: number) => string;
+  rel?: string;
+  locale?: Locale;
+}
+
+const { page, totalPages, buildPageUrl, rel, locale = 'zh-CN' } = Astro.props;
+const paginationItems = buildPaginationItems(page, totalPages);
+
+const { navLabel, prev: prevLabel, next: nextLabel, pageLabel } = useTranslations(locale).pagination;
+const pageAriaLabel = (item: number) => pageLabel(item, totalPages);
+
+// 窄屏（< 640px）只保留首页、尾页、当前页及首尾紧邻页，避免按钮挤压折行；桌面端展示完整页码。
+function isMobileVisiblePage(item: number): boolean {
+  if (item === 1 || item === totalPages || item === page) return true;
+  if (page === 1 && item === 2) return true;
+  if (page === totalPages && item === totalPages - 1) return true;
+  return false;
+}
+
+const baseItem =
+  'h-10 min-w-10 px-3 items-center justify-center rounded-full text-body-sm tabular-nums whitespace-nowrap shrink-0 active:scale-[0.96]';
+const stepItem =
+  'h-10 inline-flex items-center justify-center gap-1 px-3.5 rounded-full border border-border text-body-sm whitespace-nowrap shrink-0 active:scale-[0.97]';
+---
+
+{totalPages > 1 && (
+  <nav
+    id="pagination-nav"
+    data-drag-scroll
+    class="flex items-center justify-center gap-1.5 pt-10 sm:pt-12 max-w-full overflow-x-auto scrollbar-none"
+    aria-label={navLabel}
+  >
+    <a
+      href={buildPageUrl(Math.max(1, page - 1))}
+      rel={rel}
+      class={`${stepItem} ${
+        page <= 1 ? 'pointer-events-none text-text-muted opacity-50' : 'text-text-secondary hover:text-text-primary hover:bg-surface-2'
+      }`}
+      aria-disabled={page <= 1}
+      aria-label={prevLabel}
+    >
+      <Icon name="ChevronLeft" size={16} class="shrink-0" />
+      <span class="hidden sm:inline">{prevLabel}</span>
+    </a>
+
+    {paginationItems.map((item) =>
+      typeof item === 'number' ? (
+        <a
+          href={buildPageUrl(item)}
+          rel={rel}
+          aria-current={item === page ? 'page' : undefined}
+          aria-label={pageAriaLabel(item)}
+          class={`${isMobileVisiblePage(item) ? 'inline-flex' : 'hidden sm:inline-flex'} ${baseItem} ${
+            item === page
+              ? 'bg-text-primary text-bg font-semibold'
+              : 'text-text-secondary hover:text-text-primary hover:bg-surface-2'
+          }`}
+        >
+          {item}
+        </a>
+      ) : (
+        <span class="w-6 text-center text-body-sm text-text-muted select-none shrink-0" aria-hidden="true">…</span>
+      )
+    )}
+
+    <a
+      href={buildPageUrl(Math.min(totalPages, page + 1))}
+      rel={rel}
+      class={`${stepItem} ${
+        page >= totalPages ? 'pointer-events-none text-text-muted opacity-50' : 'text-text-secondary hover:text-text-primary hover:bg-surface-2'
+      }`}
+      aria-disabled={page >= totalPages}
+      aria-label={nextLabel}
+    >
+      <span class="hidden sm:inline">{nextLabel}</span>
+      <Icon name="ChevronRight" size={16} class="shrink-0" />
+    </a>
+  </nav>
+)}

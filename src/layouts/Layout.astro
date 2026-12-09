@@ -1,0 +1,623 @@
+---
+import '../styles/global.css';
+import Icon from '../components/Icon.astro';
+import { ICON_SPRITE_HTML } from '../data/icon-map';
+import SearchModal from '../components/SearchModal.astro';
+import BottomSearchBar from '../components/BottomSearchBar.astro';
+import Dropdown from '../components/Dropdown.astro';
+import { getSiteUrl } from '../server/site';
+import {
+  buildHreflangLinks,
+  LOCALES,
+  LOCALE_LABELS,
+  LOCALE_OG_MAP,
+  localePath,
+  stripLocalePrefix,
+  type Locale,
+} from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+import { websiteId } from '../server/seo';
+import { getCategoryIcon } from '../data/categories';
+import { externalRel, getFooterEcosystemLinks } from '../data/zisuda-ecosystem';
+
+interface Props {
+  title?: string;
+  description?: string;
+  keywords?: string;
+  canonical?: string;
+  ogType?: string;
+  ogImage?: string;
+  ogImageType?: string;
+  ogImageWidth?: number;
+  ogImageHeight?: number;
+  twitterCard?: "summary" | "summary_large_image";
+  jsonLd?: Record<string, any> | Array<Record<string, any>>;
+  noindex?: boolean;
+  googleSiteVerification?: string;
+  baiduSiteVerification?: string;
+  locale?: Locale;
+  barePath?: string;
+  prevPageUrl?: string;
+  nextPageUrl?: string;
+  /** 底部胶囊右侧的页面级快捷操作（如详情页的「导出」），缺省时显示「回到顶部」 */
+  dockAction?: { href: string; label: string; icon: string };
+}
+
+// 默认社交分享封面：必须是光栅图，X / Facebook / 微信 等平台不渲染 SVG。
+// 由 scripts/generate-og-cover.ts 从 public/og-cover.svg 栅格化生成。
+const DEFAULT_OG_IMAGE = "/og-cover.png";
+const DEFAULT_OG_IMAGE_TYPE = "image/png";
+const DEFAULT_OG_IMAGE_WIDTH = 1200;
+const DEFAULT_OG_IMAGE_HEIGHT = 630;
+
+const stripped = stripLocalePrefix(Astro.url.pathname);
+const resolvedLocale: Locale = Astro.props.locale ?? stripped.locale;
+const t = useTranslations(resolvedLocale);
+
+const {
+  title = t.defaultTitle,
+  description = t.defaultDescription,
+  keywords = t.defaultKeywords,
+  canonical,
+  ogType = "website",
+  ogImage = DEFAULT_OG_IMAGE,
+  ogImageType,
+  ogImageWidth,
+  ogImageHeight,
+  twitterCard = "summary_large_image",
+  jsonLd,
+  noindex = false,
+  googleSiteVerification,
+  baiduSiteVerification,
+  prevPageUrl,
+  nextPageUrl,
+  dockAction,
+} = Astro.props;
+
+const siteUrl = getSiteUrl();
+const currentPath = Astro.url.pathname;
+const canonicalURL = canonical || `${siteUrl}${currentPath}`;
+const fullTitle = title.includes("LogoHub") ? title : `${title} - LogoHub`;
+const absoluteOgImage = ogImage.startsWith('http') ? ogImage : `${siteUrl}${ogImage}`;
+
+// 计算与 canonical 完全对应的 barePath，确保自引用 hreflang 与 canonical 100% 相等
+const canonicalPathWithQuery = canonical
+  ? canonical.slice(siteUrl.length) || '/'
+  : currentPath;
+const resolvedBarePath = Astro.props.barePath ?? stripLocalePrefix(canonicalPathWithQuery).barePath;
+const hreflangLinks = !noindex ? buildHreflangLinks(resolvedBarePath, siteUrl) : [];
+
+const currentOgLocale = LOCALE_OG_MAP[resolvedLocale];
+const alternateOgLocales = LOCALES.filter((l) => l !== resolvedLocale).map((l) => LOCALE_OG_MAP[l]);
+
+// 仅在使用站点默认封面时补齐尺寸与类型；调用方自带封面时需自行声明，避免元数据与实际图片不符。
+const usesDefaultOgImage = ogImage === DEFAULT_OG_IMAGE;
+const resolvedOgImageType = ogImageType ?? (usesDefaultOgImage ? DEFAULT_OG_IMAGE_TYPE : undefined);
+const resolvedOgImageWidth = ogImageWidth ?? (usesDefaultOgImage ? DEFAULT_OG_IMAGE_WIDTH : undefined);
+const resolvedOgImageHeight = ogImageHeight ?? (usesDefaultOgImage ? DEFAULT_OG_IMAGE_HEIGHT : undefined);
+
+const localeRootUrl = `${siteUrl}${localePath('/', resolvedLocale)}`;
+
+const organizationSchema = {
+  "@type": "Organization",
+  "@id": `${siteUrl}/#organization`,
+  "name": "LogoHub",
+  "url": siteUrl,
+  "availableLanguage": [...LOCALES],
+  "logo": {
+    "@type": "ImageObject",
+    "@id": `${siteUrl}/#logo`,
+    "url": `${siteUrl}/icon-512.png`,
+    "contentUrl": `${siteUrl}/icon-512.png`,
+    "width": 512,
+    "height": 512,
+    "caption": "LogoHub Logo"
+  },
+  "description": t.orgDescription
+};
+
+const websiteSchema = {
+  "@type": "WebSite",
+  "@id": websiteId(siteUrl, resolvedLocale),
+  "url": localeRootUrl,
+  "name": t.siteName,
+  "description": t.defaultDescription,
+  "publisher": {
+    "@id": `${siteUrl}/#organization`
+  },
+  "potentialAction": {
+    "@type": "SearchAction",
+    "target": {
+      "@type": "EntryPoint",
+      "urlTemplate": `${siteUrl}${localePath('/search', resolvedLocale)}?q={search_term_string}`
+    },
+    "query-input": "required name=search_term_string"
+  },
+  "inLanguage": resolvedLocale
+};
+
+const customSchemas = jsonLd
+  ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd])
+  : [];
+
+const finalJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    organizationSchema,
+    websiteSchema,
+    ...customSchemas
+  ]
+};
+
+// JSON-LD 直接内联进脚本标签：必须转义左尖括号，否则入库字段可提前闭合脚本块（存储型 XSS）。
+const jsonLdScript = JSON.stringify(finalJsonLd).replace(/</g, "\\u003c");
+
+// 顶部导航：按当前路径（不含查询串）高亮所在栏目
+const currentBarePath = stripLocalePrefix(currentPath).barePath.split('?')[0] || '/';
+// group 'browse'：浏览标志；group 'ai'：面向 AI 的接入文档。两组之间用细分隔线区分
+const navItems = [
+  { path: '/', label: t.navAll, icon: getCategoryIcon('all'), group: 'browse' },
+  { path: '/category/aigc', label: t.navAi, icon: getCategoryIcon('aigc'), group: 'browse' },
+  { path: '/category/pay', label: t.navPay, icon: getCategoryIcon('pay'), group: 'browse' },
+  { path: '/category/school', label: t.navSchool, icon: getCategoryIcon('school'), group: 'browse' },
+  { path: '/ai/mcp', label: t.navMcp, icon: 'Plug', group: 'ai' },
+  { path: '/ai/skills', label: t.navSkills, icon: 'WandSparkles', group: 'ai' },
+].map((item, index, list) => ({
+  ...item,
+  isActive: currentBarePath === item.path,
+  hasDividerBefore: index > 0 && list[index - 1].group !== item.group,
+}));
+
+const footerNavLinks = [
+  { path: '/', label: t.footerNavAll },
+  { path: '/category/aigc', label: t.footerNavAi },
+  { path: '/category/company', label: t.footerNavCompany },
+  { path: '/category/tools', label: t.footerNavTools },
+  { path: '/category/pay', label: t.footerNavPay },
+  { path: '/category/school', label: t.footerNavSchool },
+  { path: '/copyright', label: t.footerNavCopyright },
+  { path: '/licenses', label: t.footerNavLicenses },
+];
+
+const footerOpenLinks = [
+  { href: localePath('/ai/api', resolvedLocale), label: t.footerOpenApi, external: false },
+  { href: localePath('/ai/mcp', resolvedLocale), label: t.footerOpenMcp, external: false },
+  { href: localePath('/ai/skills', resolvedLocale), label: t.footerOpenSkills, external: false },
+  { href: '/llms.txt', label: t.footerOpenLlms, external: true },
+  { href: '/llms-full.txt', label: t.footerOpenLlmsFull, external: true },
+  { href: '/sitemap.xml', label: t.footerOpenSitemap, external: true },
+  { href: '/robots.txt', label: t.footerOpenRobots, external: true },
+];
+const footerEcosystem = getFooterEcosystemLinks(resolvedLocale, currentBarePath);
+
+const THEME_COLORS = { dark: '#0b0c0f', light: '#f7f7f8' };
+---
+
+<!doctype html>
+<html lang={resolvedLocale} data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="color-scheme" content="dark light" />
+    <meta id="meta-theme-color" name="theme-color" content={THEME_COLORS.dark} data-dark={THEME_COLORS.dark} data-light={THEME_COLORS.light} />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    
+    <!-- 搜索引擎基础与索引控制 -->
+    <meta name="description" content={description} />
+    <meta name="keywords" content={keywords} />
+    {noindex ? (
+      <meta name="robots" content="noindex, follow" />
+    ) : (
+      <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    )}
+    <link rel="canonical" href={canonicalURL} />
+    {!noindex && prevPageUrl && <link rel="prev" href={prevPageUrl} />}
+    {!noindex && nextPageUrl && <link rel="next" href={nextPageUrl} />}
+    {hreflangLinks.map((item) => (
+      <link rel="alternate" hreflang={item.hreflang} href={item.href} />
+    ))}
+    {googleSiteVerification && (
+      <meta name="google-site-verification" content={googleSiteVerification} />
+    )}
+    {baiduSiteVerification && (
+      <meta name="baidu-site-verification" content={baiduSiteVerification} />
+    )}
+    
+    <!-- 国内搜索引擎专属适配与防转码破版优化（百度/360/搜狗） -->
+    <meta name="renderer" content="webkit" />
+    <meta name="force-rendering" content="webkit" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="applicable-device" content="pc,mobile" />
+    <meta http-equiv="Cache-Control" content="no-transform" />
+    <meta http-equiv="Cache-Control" content="no-siteapp" />
+    <meta name="format-detection" content="telephone=no,email=no,address=no" />
+    
+    <!-- Open Graph 社交与搜索引擎通用图文协议 -->
+    <meta property="og:site_name" content={t.siteName} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:image" content={absoluteOgImage} />
+    {resolvedOgImageType && <meta property="og:image:type" content={resolvedOgImageType} />}
+    {resolvedOgImageWidth && <meta property="og:image:width" content={String(resolvedOgImageWidth)} />}
+    {resolvedOgImageHeight && <meta property="og:image:height" content={String(resolvedOgImageHeight)} />}
+    <meta property="og:image:alt" content={fullTitle} />
+    <meta property="og:locale" content={currentOgLocale} />
+    {alternateOgLocales.map((altLoc) => (
+      <meta property="og:locale:alternate" content={altLoc} />
+    ))}
+    
+    <!-- Twitter Cards 协议 -->
+    <meta name="twitter:card" content={twitterCard} />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={absoluteOgImage} />
+    <meta name="twitter:image:alt" content={fullTitle} />
+
+    <!-- 关联资源标准声明（遵循 sitemap.org 与 llmstxt.org v2 标准） -->
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <link rel="describedby" href="/llms.txt" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs Context Index" />
+    <link rel="alternate" type="text/plain" href="/llms-full.txt" title="LLMs Full Context" />
+
+    <!-- 结构化数据 Schema.org (Entity Graph) -->
+    <script type="application/ld+json" set:html={jsonLdScript} />
+
+    <!-- 优先初始化主题，防止白屏与闪烁 -->
+    <script is:inline>
+      (function() {
+        var theme = 'dark';
+        try {
+          var storedTheme = localStorage.getItem('theme');
+          if (storedTheme === 'light' || storedTheme === 'dark') {
+            theme = storedTheme;
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+            theme = 'light';
+          }
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.getElementById('meta-theme-color');
+        if (meta) meta.setAttribute('content', meta.getAttribute('data-' + theme) || meta.getAttribute('content'));
+        // 列表预览底色偏好（浅纸 / 墨色 / 透明网格），首屏前写入，避免卡片底色闪烁
+        try {
+          var stage = localStorage.getItem('logo-stage');
+          if (stage === 'ink' || stage === 'checker') document.documentElement.setAttribute('data-stage', stage);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-bg text-text-primary antialiased flex flex-col min-h-screen">
+    <Fragment set:html={ICON_SPRITE_HTML} />
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] btn btn-sm btn-primary"
+    >
+      {t.skipToContent}
+    </a>
+
+    <!-- 顶部导航 -->
+    <header
+      id="site-header"
+      class="sticky top-0 z-40 w-full h-[var(--header-h)] border-b border-transparent bg-bg transition-[border-color] duration-base"
+    >
+      <div class="container-page h-full flex items-center gap-3">
+        <a
+          href={localePath('/', resolvedLocale)}
+          class="flex items-center gap-2.5 group shrink-0 whitespace-nowrap rounded-full pr-2"
+          aria-label="LogoHub"
+        >
+          <img
+            src="/icon-192.webp"
+            alt=""
+            width="28"
+            height="28"
+            decoding="async"
+            class="w-7 h-7 object-contain shrink-0 transition-transform duration-base ease-out group-hover:-rotate-6"
+          />
+          <span class="font-semibold text-[15px] text-text-primary tracking-tight">LogoHub</span>
+        </a>
+
+        <nav class="segmented nav-segmented hidden lg:flex ml-2" aria-label={t.primaryNavLabel}>
+          {navItems.map((item) => (
+            <>
+              {item.hasDividerBefore && <span class="nav-divider" aria-hidden="true"></span>}
+              <a
+                href={localePath(item.path, resolvedLocale)}
+                aria-current={item.isActive ? 'page' : undefined}
+                class="segmented-item"
+              >
+                <Icon name={item.icon} size={15} class="nav-icon" />
+                <span>{item.label}</span>
+              </a>
+            </>
+          ))}
+        </nav>
+
+        <!-- 工具胶囊：搜索、语言、主题开关收进同一枚轨道，与主导航同一套分段胶囊语言 -->
+        <div class="hdr-tools ml-auto">
+          <button
+            id="nav-search-btn"
+            type="button"
+            class="nav-search"
+            aria-label={t.searchTriggerLabel}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            data-tooltip={t.searchTriggerLabel}
+            data-tooltip-kbd="Ctrl K"
+            data-tooltip-side="bottom"
+          >
+            <Icon name="Search" size={17} class="shrink-0" />
+            <span class="nav-search-label">{t.searchTriggerPlaceholder}</span>
+            <kbd class="kbd" data-shortcut-label>Ctrl K</kbd>
+          </button>
+
+          <span class="hdr-tools-divider" aria-hidden="true"></span>
+
+          <Dropdown
+            id="lang-switcher"
+            label={t.langSwitcherLabel}
+            align="end"
+            class="shrink-0"
+            triggerClass="hdr-icon-btn"
+            triggerAttrs={{
+              'data-tooltip': t.langSwitcherLabel,
+              'data-tooltip-side': 'bottom',
+              'aria-label': `${t.langSwitcherLabel}: ${LOCALE_LABELS[resolvedLocale]}`,
+            }}
+            menuClass="hdr-menu"
+          >
+            <Fragment slot="trigger">
+              <Icon name="Languages" size={18} class="shrink-0" />
+              <span class="hdr-icon-btn-label">{LOCALE_LABELS[resolvedLocale]}</span>
+            </Fragment>
+            {LOCALES.map((loc) => {
+              const isActive = loc === resolvedLocale;
+              return (
+                <a
+                  href={localePath(resolvedBarePath, loc)}
+                  data-lang-href={localePath(resolvedBarePath, loc)}
+                  hreflang={loc}
+                  lang={loc}
+                  role="menuitem"
+                  aria-current={isActive ? 'true' : undefined}
+                  class="hdr-menu-item"
+                >
+                  <span class="flex-1 truncate">{LOCALE_LABELS[loc]}</span>
+                  {isActive && <Icon name="Check" size={16} class="shrink-0 text-accent" strokeWidth={2.4} />}
+                </a>
+              );
+            })}
+          </Dropdown>
+
+          <button
+            id="theme-toggle"
+            type="button"
+            aria-label={t.themeToggleLabel}
+            data-tooltip={t.themeToggleLabel}
+            data-tooltip-side="bottom"
+            class="hdr-theme"
+          >
+            <span class="hdr-theme-thumb" aria-hidden="true"></span>
+            <Icon name="Sun" size={16} class="hdr-theme-icon hdr-theme-sun" strokeWidth={2.1} />
+            <Icon name="Moon" size={16} class="hdr-theme-icon hdr-theme-moon" strokeWidth={2.1} />
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="flex-1 container-page pt-6 sm:pt-8 pb-16">
+      <slot />
+    </main>
+
+    <!-- 页脚与合规声明；底部留出胶囊高度，避免遮挡最后一行链接 -->
+    <footer class="border-t border-border-soft pt-12 sm:pt-16 pb-[calc(var(--dock-h)+var(--dock-offset)+var(--safe-bottom)+32px)]">
+      <div class="container-page">
+        <div class="grid grid-cols-2 md:grid-cols-12 gap-x-8 gap-y-10">
+          <div class="col-span-2 md:col-span-5 space-y-4">
+            <div class="flex items-center gap-2.5">
+              <img src="/icon-192.webp" alt="" width="24" height="24" loading="lazy" decoding="async" class="w-6 h-6 object-contain shrink-0" />
+              <span class="font-semibold text-text-primary text-body-sm">{t.footerBrandTitle}</span>
+            </div>
+            <p class="text-caption text-text-secondary leading-relaxed max-w-prose">
+              {t.footerBrandDesc}
+            </p>
+            <div class="rounded-lg bg-surface border border-border-soft p-4 text-caption text-text-secondary space-y-1 max-w-prose">
+              <p class="font-medium text-text-primary flex items-center gap-1.5">
+                <Icon name="ShieldCheck" size={14} class="text-accent" />
+                <span>{t.footerLegalTitle}</span>
+              </p>
+              <p class="leading-relaxed">{t.footerLegalDesc}</p>
+            </div>
+          </div>
+
+          <div class="md:col-span-3">
+            <h2 class="text-caption font-semibold text-text-primary mb-3">{t.footerNavTitle}</h2>
+            <ul class="space-y-2 text-caption">
+              {footerNavLinks.map((item) => (
+                <li><a href={localePath(item.path, resolvedLocale)} class="link-muted">{item.label}</a></li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="md:col-span-2">
+            <h2 class="text-caption font-semibold text-text-primary mb-3">{t.footerOpenTitle}</h2>
+            <ul class="space-y-2 text-caption">
+              {footerOpenLinks.map((item) => (
+                <li>
+                  <a
+                    href={item.href}
+                    target={item.external ? '_blank' : undefined}
+                    rel={item.external ? 'noopener' : undefined}
+                    class="link-muted inline-flex items-center gap-1"
+                  >
+                    <span>{item.label}</span>
+                    {item.external && <Icon name="ArrowUpRight" size={12} class="opacity-60" />}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="md:col-span-2">
+            <h2 class="text-caption font-semibold text-text-primary mb-3">{t.footerLangTitle}</h2>
+            <ul class="space-y-2 text-caption">
+              {LOCALES.map((loc) => (
+                <li>
+                  <a
+                    href={localePath(resolvedBarePath, loc)}
+                    hreflang={loc}
+                    lang={loc}
+                    aria-current={loc === resolvedLocale ? 'true' : undefined}
+                    class={loc === resolvedLocale ? 'text-accent font-medium' : 'link-muted'}
+                  >
+                    {LOCALE_LABELS[loc]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {footerEcosystem && (
+              <div class="mt-6 pt-5 border-t border-border-soft">
+                <h2 class="text-caption font-semibold text-text-primary mb-3">{footerEcosystem.title}</h2>
+                <ul class="space-y-2 text-caption">
+                  {footerEcosystem.links.map((item) => (
+                    <li>
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel={externalRel(item.follow)}
+                        class="link-muted inline-flex items-center gap-1"
+                      >
+                        <span>{item.label}</span>
+                        <Icon name="ArrowUpRight" size={12} class="opacity-60" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div class="mt-12 pt-6 border-t border-border-soft flex flex-col sm:flex-row items-center justify-between gap-3 text-caption text-text-muted">
+          <p class="text-center sm:text-left">&copy; {new Date().getFullYear()} LogoHub · {t.footerCopyrightNotice}</p>
+          <div class="flex items-center gap-x-4 gap-y-2 flex-wrap justify-center">
+            <a href={localePath('/copyright', resolvedLocale)} class="hover:text-text-secondary">{t.footerDisclaimer}</a>
+            <a href={localePath('/licenses', resolvedLocale)} class="hover:text-text-secondary">{t.footerLicenses}</a>
+            <a href={localePath('/copyright#dmca', resolvedLocale)} class="hover:text-text-secondary">{t.footerDmca}</a>
+            <a href="/sitemap.xml" target="_blank" rel="noopener" class="hover:text-text-secondary">{t.footerSitemapShort}</a>
+            <a href="/llms.txt" target="_blank" rel="noopener" class="hover:text-text-secondary">llms.txt</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- 全局 Toast：位于底部胶囊上方 -->
+    <div
+      id="toast"
+      role="status"
+      aria-live="polite"
+      data-visible="false"
+      class="fixed left-1/2 z-50 flex items-center gap-2 px-4 h-10 rounded-full glass text-body-sm text-text-primary pointer-events-none whitespace-nowrap max-w-[calc(100vw-32px)] bottom-[calc(var(--dock-h)+var(--dock-offset)+var(--safe-bottom)+12px)] -translate-x-1/2 translate-y-2 opacity-0 data-[visible=true]:translate-y-0 data-[visible=true]:opacity-100 transition-[opacity,transform] duration-base ease-out"
+    >
+      <Icon name="CircleCheck" size={16} class="text-success shrink-0" />
+      <span id="toast-message" class="truncate">{t.toastDefault}</span>
+    </div>
+
+    <SearchModal locale={resolvedLocale} />
+
+    <BottomSearchBar locale={resolvedLocale} action={dockAction} />
+
+    <script>
+      import { initUiControls } from '../client/ui-controls';
+      initUiControls();
+    </script>
+
+    <script>
+      import { initDragScroll } from '../client/drag-scroll';
+      initDragScroll();
+    </script>
+
+    <script>
+      import { initTooltips } from '../client/tooltip';
+      initTooltips();
+    </script>
+
+    <script>
+      import { initHeaderTools } from '../client/header-tools';
+      initHeaderTools();
+    </script>
+
+    <script>
+      import { initLanguageSuggest } from '../client/language-suggest';
+      initLanguageSuggest();
+    </script>
+
+    <script is:inline>
+      (function() {
+        var navSearchBtn = document.getElementById('nav-search-btn');
+        if (navSearchBtn) {
+          navSearchBtn.addEventListener('click', function() {
+            if (window.openSearchModal) window.openSearchModal();
+          });
+        }
+
+        // 快捷键提示：服务端统一输出 Ctrl K，苹果设备上改为 ⌘ K
+        var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '';
+        if (/mac|iphone|ipad|ipod/i.test(platform)) {
+          document.querySelectorAll('[data-shortcut-label]').forEach(function(el) { el.textContent = '⌘ K'; });
+          document.querySelectorAll('[data-tooltip-kbd="Ctrl K"]').forEach(function(el) { el.setAttribute('data-tooltip-kbd', '⌘ K'); });
+        }
+
+        // 顶栏滚动后出现分割线
+        var header = document.getElementById('site-header');
+        var headerTicking = false;
+        function syncHeader() {
+          headerTicking = false;
+          if (header) header.setAttribute('data-scrolled', window.scrollY > 4 ? 'true' : 'false');
+        }
+        window.addEventListener('scroll', function() {
+          if (headerTicking) return;
+          headerTicking = true;
+          requestAnimationFrame(syncHeader);
+        }, { passive: true });
+        syncHeader();
+
+        // 剪贴板：优先异步 Clipboard API；非安全上下文回退到临时 textarea
+        window.copyText = async function(text) {
+          if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+          var textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', 'readonly');
+          textarea.style.position = 'fixed';
+          textarea.style.top = '-1000px';
+          document.body.appendChild(textarea);
+          textarea.select();
+          var copied = document.execCommand('copy');
+          document.body.removeChild(textarea);
+          if (!copied) throw new Error('copy failed');
+          return true;
+        };
+
+        window.showToast = function(msg) {
+          var toast = document.getElementById('toast');
+          var toastMsg = document.getElementById('toast-message');
+          if (!toast || !toastMsg) return;
+          toastMsg.textContent = msg;
+          toast.setAttribute('data-visible', 'true');
+          clearTimeout(window.__toastTimeout);
+          window.__toastTimeout = setTimeout(function() {
+            toast.setAttribute('data-visible', 'false');
+          }, 2200);
+        };
+      })();
+    </script>
+  </body>
+</html>

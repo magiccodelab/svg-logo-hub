@@ -1,0 +1,126 @@
+---
+import Icon from './Icon.astro';
+import ZisudaSidebarCard from './ZisudaSidebarCard.astro';
+import CopyMarkdownButton from './CopyMarkdownButton.astro';
+import type { AiDoc, AiDocSlug } from '../data/ai/docs';
+import { getAiDocEcosystemSection } from '../data/zisuda-ecosystem';
+import { localePath, type Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+
+interface Props {
+  doc: AiDoc;
+  docSlug?: AiDocSlug;
+  locale?: Locale;
+}
+
+const { doc, docSlug = 'skills', locale = 'zh-CN' } = Astro.props;
+const ecosystemSection = getAiDocEcosystemSection(locale, docSlug);
+
+const {
+  endpointSpec: endpointSpecLabel,
+  openMarkdown: openMarkdownLabel,
+  usageScope: usageScopeHeading,
+  dmcaLink: dmcaLinkLabel,
+} = useTranslations(locale).aiDocPage;
+const dmcaHref = localePath('/copyright#dmca', locale);
+---
+
+<div class="lg:grid lg:grid-cols-[minmax(0,48rem)_248px] lg:justify-between lg:gap-10 lg:items-start">
+  <article class="min-w-0 space-y-12">
+    <header class="space-y-4">
+      <div class="flex items-center justify-between gap-4 flex-wrap">
+        <div class="flex items-center gap-2 text-caption text-text-secondary">
+          <Icon name="Sparkles" size={14} class="text-accent" />
+          <span>{doc.eyebrow}</span>
+        </div>
+        <CopyMarkdownButton path={doc.copyPath} label={doc.copyLabel} locale={locale} />
+      </div>
+
+      <h1 class="text-h1 font-semibold tracking-tight">{doc.title}</h1>
+      <p class="text-body text-text-secondary leading-relaxed">{doc.lead}</p>
+
+      <!-- 端点协议：协议 + 完整域名地址，便于整页复制后直接交给 AI -->
+      <div class="p-4 rounded-lg border border-border bg-surface space-y-2">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <span class="text-caption text-text-muted">{endpointSpecLabel}</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-2 border border-border text-caption text-text-secondary">
+            <Icon name="Lock" size={12} class="text-accent" />
+            {doc.endpoint.protocol}
+          </span>
+        </div>
+        <code class="block font-mono text-body-sm text-text-primary break-all">{doc.endpoint.url}</code>
+        <p class="text-caption text-text-secondary leading-relaxed">{doc.endpoint.note}</p>
+        {doc.endpoint.href && (
+          <a
+            href={doc.endpoint.href}
+            target="_blank"
+            rel="noopener"
+            class="inline-flex items-center gap-1.5 text-caption font-medium text-accent hover:text-accent-hover"
+          >
+            <Icon name="ExternalLink" size={12} />
+            <span>{openMarkdownLabel}</span>
+          </a>
+        )}
+      </div>
+    </header>
+
+    {doc.sections.map((section) => (
+      <section class="space-y-4">
+        <h2 class="text-h3 font-semibold text-text-primary">{section.heading}</h2>
+        {section.intro && <p class="text-body-sm text-text-secondary leading-relaxed">{section.intro}</p>}
+
+        {section.bullets && section.bullets.length > 0 && (
+          <ul class="space-y-2 text-body-sm text-text-secondary">
+            {section.bullets.map((item) => (
+              <li class="flex items-start gap-2">
+                <Icon name="CheckCircle2" size={14} class="text-accent mt-0.5 flex-shrink-0" />
+                <span class="break-all">{item}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {section.rows && section.rows.length > 0 && (
+          <div class="rounded-lg border border-border bg-surface overflow-hidden">
+            {section.rows.map((row, index) => (
+              <div class={`p-4 flex flex-col gap-1 ${index > 0 ? 'border-t border-border' : ''}`}>
+                <code class="font-mono text-body-sm text-accent break-all">{row.code}</code>
+                <span class="text-body-sm text-text-secondary break-all">{row.desc}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {section.note && (
+          <p class="text-caption text-text-secondary leading-relaxed">{section.note}</p>
+        )}
+
+        {section.examples && section.examples.length > 0 && (
+          <div class="space-y-3">
+            {section.examples.map((example) => (
+              <div class="space-y-2">
+                <span class="text-caption font-medium text-text-secondary break-all">{example.label}</span>
+                <pre class="p-3 rounded-md bg-surface-2 border border-border overflow-x-auto"><code class="font-mono text-caption text-text-primary">{example.code}</code></pre>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    ))}
+
+    <section class="p-4 rounded-lg border border-border bg-surface-2/40 space-y-2">
+      <div class="flex items-center gap-2 text-caption font-medium text-text-primary">
+        <Icon name="ShieldAlert" size={14} class="text-accent" />
+        <span>{usageScopeHeading}</span>
+      </div>
+      <p class="text-caption text-text-secondary leading-relaxed">
+        {doc.usage}{' '}
+        <a href={dmcaHref} class="text-accent hover:text-accent-hover">{dmcaLinkLabel}</a>
+      </p>
+    </section>
+  </article>
+
+  <aside class="mt-10 lg:mt-0 lg:sticky lg:top-24 space-y-4">
+    <ZisudaSidebarCard section={ecosystemSection} class="mx-auto lg:mx-0" />
+  </aside>
+</div>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#09090b" />
+  <rect x="20" y="20" width="1160" height="590" rx="16" fill="none" stroke="#27272a" stroke-width="2" />
+  <!-- 品牌图标位（x=80 y=100 80×80）由 scripts/generate-og-cover.ts 栅格化时合成，此处不绘制占位图形 -->
+  <text x="180" y="156" font-size="56" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="bold" fill="#fafafa">LogoHub</text>
+  <text x="80" y="240" font-size="32" font-family="Inter, system-ui, -apple-system, sans-serif" font-weight="600" fill="#fafafa">品牌矢量标志资源库与设计规范参考平台</text>
+  <text x="80" y="290" font-size="20" font-family="Inter, system-ui, -apple-system, sans-serif" fill="#a1a1aa">收录 18,000+ 科技企业、大模型、开发框架与开源徽标 · 官方色彩 · 纯矢量下载</text>
+  <rect x="80" y="360" width="220" height="46" rx="23" fill="#18181b" stroke="#27272a" />
+  <text x="190" y="389" font-size="16" font-family="Inter, system-ui, sans-serif" fill="#a1a1aa" text-anchor="middle">18,000+ 高清矢量标志</text>
+  <rect x="316" y="360" width="200" height="46" rx="23" fill="#18181b" stroke="#27272a" />
+  <text x="416" y="389" font-size="16" font-family="Inter, system-ui, sans-serif" fill="#a1a1aa" text-anchor="middle">官方多阶色彩提取</text>
+  <rect x="532" y="360" width="200" height="46" rx="23" fill="#18181b" stroke="#27272a" />
+  <text x="632" y="389" font-size="16" font-family="Inter, system-ui, sans-serif" fill="#a1a1aa" text-anchor="middle">无损 SVG / PNG 导出</text>
+  <text x="80" y="520" font-size="22" font-family="Inter, system-ui, monospace" fill="#3b82f6">Open-Source SVG Brand Logo Directory · Self-Hosted</text>
+</svg>

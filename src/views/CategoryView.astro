@@ -1,0 +1,161 @@
+---
+import Layout from '../layouts/Layout.astro';
+import LogoExplorer from '../components/LogoExplorer.astro';
+import type { Category, LogoItem } from '../server/types';
+import { getCategoryLastMods, type SortOption, type SortOrder } from '../server/db';
+import { buildListingUrl, type ListingUrlOverrides } from '../server/page-loaders';
+import { getSiteUrl } from '../server/site';
+import { localePath, type Locale } from '../i18n/config';
+import { localizeLogo } from '../i18n/dictionaries';
+import { useTranslations } from '../i18n/messages';
+import { websiteId } from '../server/seo';
+
+interface Props {
+  locale: Locale;
+  categoryKey: string;
+  currentCategory: Category;
+  logos: LogoItem[];
+  categories: Category[];
+  total: number;
+  totalAll: number;
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  q: string;
+  sort: SortOption;
+  order: SortOrder;
+}
+
+const {
+  locale,
+  categoryKey,
+  currentCategory,
+  logos,
+  categories,
+  total,
+  totalAll,
+  page,
+  totalPages,
+  pageSize,
+  q,
+  sort,
+  order,
+} = Astro.props;
+
+const siteUrl = getSiteUrl();
+const t = useTranslations(locale);
+const lastMods = getCategoryLastMods();
+const dateModified = lastMods.get(categoryKey) || new Date().toISOString().split('T')[0];
+
+function buildUrl(overrides: ListingUrlOverrides): string {
+  return buildListingUrl({ category: categoryKey, q, page, sort, order }, overrides, locale);
+}
+
+const barePath = page > 1 ? `/category/${categoryKey}?page=${page}` : `/category/${categoryKey}`;
+const canonical = `${siteUrl}${localePath(barePath, locale)}`;
+const categoryBaseUrl = `${siteUrl}${localePath(`/category/${categoryKey}`, locale)}`;
+const homeUrl = `${siteUrl}${localePath('/', locale)}`;
+const isDefaultListing = !q && sort === 'default';
+const prevPageUrl =
+  isDefaultListing && page > 1
+    ? `${siteUrl}${localePath(page - 1 > 1 ? `/category/${categoryKey}?page=${page - 1}` : `/category/${categoryKey}`, locale)}`
+    : undefined;
+const nextPageUrl =
+  isDefaultListing && page < totalPages
+    ? `${siteUrl}${localePath(`/category/${categoryKey}?page=${page + 1}`, locale)}`
+    : undefined;
+
+const categoryName = currentCategory.name;
+const fullPageTitle = t.category.title({ q, page, name: categoryName });
+const metaDescription = t.category.description({ q, page, name: categoryName, total, count: currentCategory.count });
+const keywords = t.category.keywords(categoryName);
+const collectionName = t.category.collectionName(categoryName);
+const itemListName = t.category.itemListName(categoryName);
+const suffixLabel = t.vectorLogoSuffix;
+
+const breadcrumbSchema = {
+  "@type": "BreadcrumbList",
+  "@id": `${categoryBaseUrl}#breadcrumb`,
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": t.breadcrumbHome,
+      "item": homeUrl
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": currentCategory.name,
+      "item": categoryBaseUrl
+    }
+  ]
+};
+
+const collectionSchema = {
+  "@type": "CollectionPage",
+  "@id": `${categoryBaseUrl}#collection`,
+  "url": canonical,
+  "name": collectionName,
+  "description": metaDescription,
+  "inLanguage": locale,
+  "dateModified": dateModified,
+  "isPartOf": {
+    "@id": websiteId(siteUrl, locale)
+  },
+  "breadcrumb": {
+    "@id": `${categoryBaseUrl}#breadcrumb`
+  },
+  "mainEntity": {
+    "@id": `${categoryBaseUrl}#itemlist`
+  }
+};
+
+const itemListSchema = {
+  "@type": "ItemList",
+  "@id": `${categoryBaseUrl}#itemlist`,
+  "name": itemListName,
+  "inLanguage": locale,
+  "numberOfItems": total,
+  "itemListElement": logos.map((logo, index) => {
+    const locLogo = localizeLogo(logo, locale);
+    return {
+      "@type": "ListItem",
+      "position": (page - 1) * pageSize + index + 1,
+      "name": `${locLogo.displayName} ${suffixLabel}`,
+      "url": `${siteUrl}${localePath(`/logo/${logo.slug}`, locale)}`
+    };
+  })
+};
+
+const pageSchemas = [breadcrumbSchema, collectionSchema, itemListSchema];
+---
+
+<Layout
+  locale={locale}
+  barePath={barePath}
+  title={fullPageTitle}
+  description={metaDescription}
+  keywords={keywords}
+  canonical={canonical}
+  prevPageUrl={prevPageUrl}
+  nextPageUrl={nextPageUrl}
+  jsonLd={pageSchemas}
+  noindex={Boolean(q) || sort !== 'default'}
+>
+  <LogoExplorer
+    locale={locale}
+    logos={logos}
+    categories={categories}
+    activeCategory={categoryKey}
+    activeCategoryName={currentCategory.name}
+    total={total}
+    totalAll={totalAll}
+    page={page}
+    totalPages={totalPages}
+    q={q}
+    sort={sort}
+    order={order}
+    buildUrl={buildUrl}
+  />
+</Layout>

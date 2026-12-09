@@ -1,0 +1,275 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import { getSiteUrl } from '../server/site';
+import { LOCALE_INTL, localePath, type Locale } from '../i18n/config';
+import { useTranslations } from '../i18n/messages';
+import { getSourceCounts, getStats } from '../server/db';
+import { UPSTREAM_SOURCE_REPOS } from '../data/sources';
+import { websiteId } from '../server/seo';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const formatNumber = (n: number, _loc?: Locale) => n.toLocaleString(LOCALE_INTL[locale]);
+const siteUrl = getSiteUrl();
+const t = useTranslations(locale);
+const barePath = '/licenses';
+const pageUrl = `${siteUrl}${localePath(barePath, locale)}`;
+const homeUrl = `${siteUrl}${localePath('/', locale)}`;
+const copyrightUrl = localePath('/copyright', locale);
+
+const copy = t.licenses;
+const stats = getStats();
+const sourceCounts = getSourceCounts();
+const localCount = sourceCounts.local ?? 77;
+
+const sortedRepos = [...UPSTREAM_SOURCE_REPOS]
+  .map((repo) => ({
+    ...repo,
+    acceptedCount: sourceCounts[repo.id] ?? 0,
+  }))
+  .sort((a, b) => b.acceptedCount - a.acceptedCount || a.repo.localeCompare(b.repo));
+
+const uniqueLicensesCount = new Set(UPSTREAM_SOURCE_REPOS.map((r) => r.license)).size;
+
+const breadcrumbSchema = {
+  '@type': 'BreadcrumbList',
+  '@id': `${pageUrl}#breadcrumb`,
+  itemListElement: [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: t.breadcrumbHome,
+      item: homeUrl,
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: copy.breadcrumbCurrent,
+      item: pageUrl,
+    },
+  ],
+};
+
+const itemListSchema = {
+  '@type': 'ItemList',
+  '@id': `${pageUrl}#itemlist`,
+  name: copy.repoListTitle,
+  numberOfItems: sortedRepos.length,
+  itemListElement: sortedRepos.map((repo, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    item: {
+      '@type': 'SoftwareSourceCode',
+      name: repo.repo,
+      url: repo.url,
+      license: repo.licenseUrl,
+      author: {
+        '@type': 'Organization',
+        name: repo.author,
+      },
+      description: repo.description[locale],
+    },
+  })),
+};
+
+const webPageSchema = {
+  '@type': 'CollectionPage',
+  '@id': `${pageUrl}#webpage`,
+  url: pageUrl,
+  name: copy.metaTitle,
+  description: copy.metaDesc,
+  inLanguage: locale,
+  isPartOf: {
+    '@id': websiteId(siteUrl, locale),
+  },
+  breadcrumb: {
+    '@id': `${pageUrl}#breadcrumb`,
+  },
+  mainEntity: {
+    '@id': `${pageUrl}#itemlist`,
+  },
+};
+
+const pageSchemas = [breadcrumbSchema, webPageSchema, itemListSchema];
+---
+
+<Layout
+  locale={locale}
+  barePath={barePath}
+  title={copy.metaTitle}
+  description={copy.metaDesc}
+  canonical={pageUrl}
+  jsonLd={pageSchemas}
+>
+  <div class="max-w-5xl mx-auto space-y-10">
+    <!-- 面包屑导航 -->
+    <nav class="flex items-center gap-2 text-caption text-text-secondary" aria-label="Breadcrumb">
+      <a href={localePath('/', locale)} class="hover:text-text-primary transition-colors">{t.breadcrumbHome}</a>
+      <Icon name="ChevronRight" size={14} />
+      <span class="text-text-primary font-medium">{copy.breadcrumbCurrent}</span>
+    </nav>
+
+    <!-- 头部说明 -->
+    <div class="space-y-4">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-2 border border-border text-caption text-accent font-medium">
+        <Icon name="GitBranch" size={14} />
+        <span>{copy.badge}</span>
+      </div>
+      <h1 class="text-h1 font-bold text-text-primary tracking-tight">{copy.h1}</h1>
+      <p class="text-body text-text-secondary leading-relaxed max-w-3xl">
+        {copy.lead}
+      </p>
+    </div>
+
+    <!-- 关键统计指标 -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="p-5 rounded-lg bg-surface border border-border space-y-1">
+        <div class="text-h2 font-bold text-text-primary tabular-nums">{formatNumber(sortedRepos.length, locale)}</div>
+        <div class="text-caption text-text-secondary">{copy.statReposLabel}</div>
+      </div>
+      <div class="p-5 rounded-lg bg-surface border border-border space-y-1">
+        <div class="text-h2 font-bold text-accent tabular-nums">{formatNumber(stats.total, locale)}</div>
+        <div class="text-caption text-text-secondary">{copy.statLogosLabel}</div>
+      </div>
+      <div class="p-5 rounded-lg bg-surface border border-border space-y-1">
+        <div class="text-h2 font-bold text-text-primary tabular-nums">{formatNumber(localCount, locale)}</div>
+        <div class="text-caption text-text-secondary">{copy.statLocalLabel}</div>
+      </div>
+      <div class="p-5 rounded-lg bg-surface border border-border space-y-1">
+        <div class="text-h2 font-bold text-text-primary tabular-nums">{formatNumber(uniqueLicensesCount, locale)}</div>
+        <div class="text-caption text-text-secondary">{copy.statLicensesLabel}</div>
+      </div>
+    </div>
+
+    <!-- 双重权利与许可结构说明 -->
+    <div class="p-6 rounded-lg bg-surface border border-border space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-md bg-surface-2 flex items-center justify-center text-accent shrink-0">
+          <Icon name="Scale" size={20} />
+        </div>
+        <div>
+          <h2 class="text-h3 font-semibold text-text-primary">{copy.dualLayerTitle}</h2>
+          <span class="text-caption text-text-muted">{copy.dualLayerSub}</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="p-4 rounded-md bg-surface-2 border border-border space-y-2">
+          <div class="flex items-center gap-2 text-accent font-medium text-body-sm">
+            <Icon name="FileCheck2" size={16} />
+            <h3 class="text-text-primary font-semibold">{copy.curationTitle}</h3>
+          </div>
+          <p class="text-caption text-text-secondary leading-relaxed">
+            {copy.curationDesc}
+          </p>
+        </div>
+
+        <div class="p-4 rounded-md bg-surface-2 border border-border space-y-2">
+          <div class="flex items-center gap-2 text-accent font-medium text-body-sm">
+            <Icon name="ShieldAlert" size={16} />
+            <h3 class="text-text-primary font-semibold">{copy.trademarkTitle}</h3>
+          </div>
+          <p class="text-caption text-text-secondary leading-relaxed">
+            {copy.trademarkDesc}
+          </p>
+        </div>
+      </div>
+
+      <div class="pt-1 flex items-center justify-between flex-wrap gap-3 border-t border-border-soft text-caption">
+        <a href={copyrightUrl} class="inline-flex items-center gap-1.5 text-accent hover:underline font-medium">
+          <Icon name="ShieldCheck" size={14} />
+          <span>{copy.copyrightPageLink}</span>
+          <Icon name="ArrowRight" size={13} />
+        </a>
+      </div>
+    </div>
+
+    <!-- 29 个 GitHub 上游开源仓库完整卡片列表 -->
+    <section class="space-y-4">
+      <div class="space-y-1">
+        <h2 class="text-h2 font-semibold text-text-primary">{copy.repoListTitle}</h2>
+        <p class="text-caption text-text-secondary">{copy.repoListSub}</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {sortedRepos.map((item) => (
+          <article
+            id={`source-${item.id}`}
+            class="p-5 rounded-lg bg-surface border border-border flex flex-col justify-between gap-4 hover:border-border-strong transition-colors duration-fast"
+          >
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener"
+                    class="inline-flex items-center gap-1.5 text-body font-semibold text-text-primary hover:text-accent transition-colors break-all"
+                  >
+                    <Icon name="Github" size={16} class="shrink-0 text-text-secondary" />
+                    <span>{item.repo}</span>
+                    <Icon name="ArrowUpRight" size={14} class="shrink-0 opacity-60" />
+                  </a>
+                  <div class="text-caption text-text-muted mt-0.5">
+                    {copy.colAuthor}: <span class="text-text-secondary font-medium">{item.author}</span>
+                  </div>
+                </div>
+
+                <span class="chip chip-outline shrink-0 font-mono text-[11px]">
+                  {item.license}
+                </span>
+              </div>
+
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-surface-2 text-caption text-text-secondary">
+                <Icon name="FolderGit2" size={13} class="text-accent shrink-0" />
+                <span>{item.domain[locale]}</span>
+              </div>
+
+              <p class="text-caption text-text-secondary leading-relaxed">
+                {item.description[locale]}
+              </p>
+            </div>
+
+            <div class="pt-3 border-t border-border-soft flex items-center justify-between gap-3 text-caption">
+              <div class="flex items-center gap-2">
+                <span class="text-text-muted">{copy.colAccepted}:</span>
+                <span class="font-semibold text-text-primary tabular-nums">
+                  {formatNumber(item.acceptedCount, locale)} {copy.acceptedUnit}
+                </span>
+                <span class="text-text-muted">·</span>
+                <span class="text-text-muted">
+                  {item.requiresAttribution ? copy.attributionBadge : copy.publicDomainBadge}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-3 shrink-0">
+                <a
+                  href={item.licenseUrl}
+                  target="_blank"
+                  rel="noopener"
+                  class="inline-flex items-center gap-1 text-text-secondary hover:text-accent transition-colors"
+                >
+                  <Icon name="FileText" size={13} />
+                  <span>{copy.viewLicenseBtn}</span>
+                </a>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener"
+                  class="inline-flex items-center gap-1 text-accent hover:underline font-medium"
+                >
+                  <span>{copy.viewRepoBtn}</span>
+                  <Icon name="ArrowUpRight" size={13} />
+                </a>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  </div>
+</Layout>
